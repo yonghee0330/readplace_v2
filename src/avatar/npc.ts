@@ -69,7 +69,7 @@ export const NPC_SPOTS: NpcSpot[] = [
     y: 0.72,
     seatId: 'counter-2',
     keeper: true,
-    nickname: '서점지기',
+    nickname: '써든리 매니저',
     color: '#c4b5a5',
     hair: 'bob',
   },
@@ -254,7 +254,7 @@ export function spawnNpcs(crowd: Crowd, rng: Rng): NpcReader[] {
       const actor = crowd.add(
         `npc-${i}`,
         'npc',
-        spot.nickname || '서점지기',
+        spot.nickname || '써든리 매니저',
         {
           color: spot.color || '#c4b5a5',
           hair: spot.hair || 'bob',

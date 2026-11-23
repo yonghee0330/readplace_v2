@@ -143,7 +143,7 @@ export async function startApp(
     if (!(params.npc && settings.npc)) return;
     if (!keeperBowHome(npcs)) return;
     keeperEntryGreeted = true;
-    toasts.show('서점지기가 눈인사를 했습니다');
+    toasts.show('써든리 매니저가 눈인사를 했습니다');
     sfx.play('nod');
   }
 

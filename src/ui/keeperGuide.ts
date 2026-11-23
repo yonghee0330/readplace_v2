@@ -15,7 +15,7 @@ export const KEEPER_GREETINGS = [
   '잘 오셨어요, 편하게 둘러보세요.',
   '안녕하세요, 서가 사이에 들러주셨네요.',
   '어서 오세요, 잠깐 구경만 하셔도 반가워요.',
-  '반가워요, 비북스 서점지기예요.',
+  '반가워요, 비북스 써든리 매니저예요.',
   '들러주셔서 고마워요.',
   '어서 오세요, 어떤 이야기가 궁금하세요?',
   '안녕하세요, 오늘은 어느 서가부터 볼까요?',
@@ -78,7 +78,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   {
     id: 'ask',
     label: '직접 문의',
-    question: '서점지기에게 직접 물어보고 싶어요.',
+    question: '써든리 매니저에게 직접 물어보고 싶어요.',
     answer:
       '제가 안내하지 못한 내용은 실제 비북스에 물어봐 주세요. 방문, 서가 운영, 대관·협업도 문의할 수 있어요.',
     actions: [
@@ -111,7 +111,7 @@ export class KeeperGuide {
     this.cloud = document.createElement('div');
     this.cloud.className = 'keeper-cloud';
     this.cloud.setAttribute('role', 'dialog');
-    this.cloud.setAttribute('aria-label', '서점지기 안내');
+    this.cloud.setAttribute('aria-label', '써든리 매니저 안내');
     this.anchor.appendChild(this.cloud);
     this.el.appendChild(this.anchor);
     root.appendChild(this.el);
