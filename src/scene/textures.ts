@@ -63,13 +63,15 @@ const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 // ---------- 나뭇결 ----------
 
-export type WoodKind = 'honey' | 'medium' | 'walnut' | 'oak';
+export type WoodKind = 'honey' | 'medium' | 'walnut' | 'oak' | 'pine';
 const WOOD: Record<WoodKind, { light: string; dark: string; ring: number; warp: number }> = {
   honey: { light: '#d2a774', dark: '#a0754a', ring: 0.55, warp: 1.6 },
   medium: { light: '#9e7550', dark: '#5f4029', ring: 0.6, warp: 1.6 },
   walnut: { light: '#6a4a33', dark: '#38261a', ring: 0.7, warp: 1.8 },
   // 마루: 결이 곧고 차분한 오크
   oak: { light: '#c3a07c', dark: '#8a684c', ring: 0.45, warp: 0.9 },
+  // 원목 소나무(밝은 스툴): 연한 결 + 군데군데 옹이 느낌
+  pine: { light: '#ecd3a6', dark: '#cfa874', ring: 0.5, warp: 1.3 },
 };
 
 /**

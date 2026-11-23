@@ -2,7 +2,7 @@
 // 서점 소리가 켜져 있을 때만 난다.
 import { whiteNoise, type Ambience } from './ambience';
 
-export type SfxName = 'page' | 'nod' | 'tap' | 'meow';
+export type SfxName = 'page' | 'nod' | 'tap' | 'meow' | 'jingle';
 
 export class Sfx {
   private noise: AudioBuffer | null = null;
@@ -16,6 +16,7 @@ export class Sfx {
     if (name === 'page') this.page(ctx, bus, t);
     else if (name === 'nod') this.chime(ctx, bus, t);
     else if (name === 'meow') this.meow(ctx, bus, t);
+    else if (name === 'jingle') this.jingle(ctx, bus, t);
     else this.tap(ctx, bus, t);
   }
 
@@ -53,6 +54,42 @@ export class Sfx {
       o.connect(g).connect(out);
       o.start(t + dt);
       o.stop(t + dt + 1.2);
+    }
+  }
+
+  /** 눈사람 인사: 방울 소리처럼 짤랑이는 밝은 아르페지오 */
+  private jingle(ctx: AudioContext, out: AudioNode, t: number): void {
+    const notes = [1319, 1568, 2093, 1568, 2637];
+    notes.forEach((f, i) => {
+      const dt = i * 0.09;
+      for (const [mul, type, gain] of [[1, 'triangle', 0.07], [2.76, 'sine', 0.018]] as const) {
+        const o = ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = f * mul;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t + dt);
+        g.gain.exponentialRampToValueAtTime(gain, t + dt + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.5);
+        o.connect(g).connect(out);
+        o.start(t + dt);
+        o.stop(t + dt + 0.55);
+      }
+    });
+    // 짤랑(고역 노이즈 버스트)
+    this.noise ??= whiteNoise(ctx, 1);
+    for (const dt of [0, 0.18, 0.36]) {
+      const s = ctx.createBufferSource();
+      s.buffer = this.noise;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 6500;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.05, t + dt + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.16);
+      s.connect(hp).connect(g).connect(out);
+      s.start(t + dt, Math.random() * 0.7);
+      s.stop(t + dt + 0.2);
     }
   }
 

@@ -21,6 +21,7 @@ import { buildPlant } from './props/plants';
 import { buildEventBoard, type EventBoardProp } from './props/eventBoard';
 import { buildMoimPoster, type MoimPosterProp } from './props/moimPoster';
 import { buildCurationBooks, buildCurationFrame, type CurationProp } from './props/curationTable';
+import { buildSnowman, type SnowmanProp } from './props/snowman';
 import { buildCounterSign } from './props/counterSign';
 import { buildPortalGlow, buildPortals, type PortalGlow } from './props/portals';
 import { buildCeiling, buildFloor, buildWalls } from './props/room';
@@ -41,6 +42,7 @@ export interface SpaceView {
   eventBoard: EventBoardProp | null;
   poster: MoimPosterProp | null;
   curation: CurationProp | null;
+  snowman: SnowmanProp | null;
 }
 
 export interface Bookstore {
@@ -129,12 +131,14 @@ function buildOneSpace(
   if (poster) group.add(poster.group);
   const curation = id === 'hub' ? buildCurationBooks() : null;
   if (curation) group.add(curation.group);
+  const snowman = id === 'hub' ? buildSnowman(rng) : null;
+  if (snowman) group.add(snowman.group);
   const counterSign = id === 'hub' ? buildCounterSign() : null;
   if (counterSign) group.add(counterSign);
   const floor = group.getObjectByName('merged:floor')!;
   floor.name = `merged:floor:${id}`;
   return {
-    view: { id, group, floor, portalGlow, eventBoard, poster, curation },
+    view: { id, group, floor, portalGlow, eventBoard, poster, curation, snowman },
     books: books.items.length,
     planks,
     lamps,

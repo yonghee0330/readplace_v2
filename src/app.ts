@@ -126,6 +126,8 @@ export async function startApp(
   let catCam: [number, number, number] | null = null;
   /** 디버그: 내 아바타를 가까이서 보는 카메라 오프셋 */
   let meCam: [number, number, number] | null = null;
+  /** 디버그: 고정 카메라 [위치 xyz, 바라볼 곳 xyz] */
+  let lookCam: [number, number, number, number, number, number] | null = null;
   /** 서점지기 첫 입장 눈인사(세션당 1회) */
   let keeperEntryGreeted = false;
   const refreshNpcs = () => {
@@ -1017,6 +1019,13 @@ export async function startApp(
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     ray.setFromCamera(ndc, camera);
+    const snowman = currentSpaceId() === 'hub' ? store.spaces.hub.snowman : null;
+    if (snowman && ray.intersectObject(snowman.hit, false).length) {
+      // 책 눈사람: 통통 뛰며 크리스마스 인사
+      sfx.play('jingle');
+      snowman.poke();
+      return;
+    }
     const curationHits = currentSpaceId() === 'hub' ? store.spaces.hub.curation?.hits : undefined;
     if (curationHits) {
       // 매대의 책·안내판이 직접 보이면 가장 가까운 것을 연다(매대 자체 충돌 상자는 무시)
@@ -1108,6 +1117,11 @@ export async function startApp(
       return;
     }
     if (!keeperGuide.active && keeperHeadScreen(e.clientX, e.clientY, rect)?.hit) {
+      canvas.style.cursor = 'pointer';
+      return;
+    }
+    const snowHit = currentSpaceId() === 'hub' ? store.spaces.hub.snowman?.hit : undefined;
+    if (snowHit && ray.intersectObject(snowHit, false).length) {
       canvas.style.cursor = 'pointer';
       return;
     }
@@ -1284,10 +1298,15 @@ export async function startApp(
     }
     maybeKeeperCounterAttend(dt);
     cat?.update(dt, t, camera);
+    store.spaces.hub.snowman?.update(dt, t);
     if (catCam && cat) {
       const p = cat.root.position;
       camera.position.set(p.x + catCam[0], p.y + catCam[1], p.z + catCam[2]);
       camera.lookAt(p.x, p.y + 0.16, p.z);
+    }
+    if (lookCam) {
+      camera.position.set(lookCam[0], lookCam[1], lookCam[2]);
+      camera.lookAt(lookCam[3], lookCam[4], lookCam[5]);
     }
     if (meCam) {
       const p = me.root.position;
@@ -1351,6 +1370,7 @@ export async function startApp(
     teleport: (x: number, z: number, ry = 0) => movement.place(x, z, ry),
     catCam: (o: [number, number, number] | null) => { catCam = o; me.root.visible = !o; if (me.nameplate) me.nameplate.mesh.visible = !o; },
     meCam: (o: [number, number, number] | null) => { meCam = o; },
+    lookCam: (o: [number, number, number, number, number, number] | null) => { lookCam = o; },
     catDo: (kind: string) => cat?.perform(kind),
     catForce: (mode: Parameters<Cat['force']>[0], dur?: number) => cat?.force(mode, dur),
     npcCount: () => npcs.filter((n) => n.actor.root.visible).length,
@@ -1398,6 +1418,7 @@ export async function startApp(
     postits: () => postitStore.list(),
     openPostitWall: () => setPostitWall(true),
     openCuration: (i: number) => curationSheet.open(i),
+    pokeSnowman: () => store.spaces.hub.snowman?.poke(),
   };
 
   // 첫 프레임(그림자 포함)이 그려진 뒤 로딩을 걷고 준비 완료 표시

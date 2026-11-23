@@ -101,6 +101,8 @@ export interface SpaceLayout {
   counter: (Placement & { w: number; d: number; h: number }) | null;
   /** 큐레이션 매대(허브). 앞(+로컬 z)이 손님 쪽 */
   curation: (Placement & { w: number; d: number; h: number }) | null;
+  /** 크리스마스 책 눈사람(소나무 스툴 위). 앞(+로컬 z)이 손님 쪽 */
+  snowman: Placement | null;
   floorLamps: Placement[];
   pendants: { x: number; z: number; drop: number }[];
   floorPlants: { x: number; z: number; scale: number }[];
@@ -152,7 +154,7 @@ function emptyBase(id: SpaceId, label: string, room: RoomBounds): Omit<SpaceLayo
     seminarTable: null, seminarChairs: [], whiteboard: null, seminarMonitor: null,
     soloDesk: null, soloChair: null,
     sofa: null, coffeeTable: null, rug: null, screen: null,
-    theaters: [], theater: null, stage: null, bench: null, barTable: null, eventBoard: null, counter: null, curation: null,
+    theaters: [], theater: null, stage: null, bench: null, barTable: null, eventBoard: null, counter: null, curation: null, snowman: null,
   };
 }
 
@@ -207,6 +209,8 @@ function makeHub(): SpaceLayout {
     readingTable: { x: tableX, z: 0, ry: 0, w: tableW, d: tableD, h: 0.74 },
     // 들어오면 먼저 마주하는 큐레이션 매대(0.1평 문학상 후보작). 앞면이 입구(+z)를 봄
     curation: { x: 2.3, z: -0.3, ry: -0.3, w: 1.85, d: 0.8, h: 0.82 },
+    // 게시판 오른쪽 벽 앞: 크리스마스 책 눈사람(스툴 뒤가 벽에 붙음)
+    snowman: { x: 1.8, z: -3.3, ry: -0.1 },
     chairs,
     barTable: { x: 0.15, z: -3.05, ry: 0, w: 2.4, d: 0.42, h: 1.05 },
     // 창가 바테이블 중심 뒤 벽 — 포스트잇 코르크 보드
@@ -484,6 +488,7 @@ export function applyLayout(id: SpaceId): SpaceLayout {
   assignOrClear(EVENT_BOARD, L.eventBoard);
   assignOrClear(COUNTER, L.counter);
   assignOrClear(CURATION, L.curation);
+  assignOrClear(SNOWMAN, L.snowman);
   PORTALS.splice(0, PORTALS.length, ...L.portals);
   return L;
 }
@@ -546,6 +551,7 @@ export const EVENT_BOARD: { x: number; z: number; ry: number; w: number; h: numb
 };
 export const COUNTER: Placement & { w: number; d: number; h: number } = { ...(HUB.counter!) };
 export const CURATION: Placement & { w: number; d: number; h: number } = { ...(HUB.curation!) };
+export const SNOWMAN: Placement = { ...(HUB.snowman!) };
 export const FLOOR_LAMPS: Placement[] = [...HUB.floorLamps];
 export const PENDANTS: { x: number; z: number; drop: number }[] = [...HUB.pendants];
 export const FLOOR_PLANTS: { x: number; z: number; scale: number }[] = [...HUB.floorPlants];
@@ -615,6 +621,7 @@ export function colliders(): Collider[] {
   }
   if (isPresent(COUNTER)) rect(COUNTER.x, COUNTER.z, COUNTER.w, COUNTER.d, COUNTER.ry, COUNTER.h);
   if (isPresent(CURATION)) rect(CURATION.x, CURATION.z, CURATION.w, CURATION.d + 0.05, CURATION.ry, CURATION.h + 0.3);
+  if (isPresent(SNOWMAN)) rect(SNOWMAN.x, SNOWMAN.z, 0.54, 0.3, SNOWMAN.ry, 1.15);
   if (isPresent(BENCH)) {
     const ids = SEATS.filter((s) => s.id.startsWith('bench-')).map((s) => s.id);
     rect(BENCH.x, BENCH.z, BENCH.w, BENCH.d, 0, BENCH.h + 0.06, ids);
