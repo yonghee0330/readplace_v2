@@ -260,6 +260,8 @@ export function spawnNpcs(crowd: Crowd, rng: Rng): NpcReader[] {
           hair: spot.hair || 'bob',
           apron: true,
           badge: '안내',
+          // 서점지기 = 써든리 매니저: 블록 아바타(초록 모자·안경·희끗한 수염·갈색 재킷)
+          block: true,
         },
         true,
       );

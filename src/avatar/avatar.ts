@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AvatarState, HairStyle } from '../net/presence';
 import { AvatarAnimator } from './animations';
+import { buildBlockAvatar, MANAGER_BLOCK_LOOK, BLOCK_BADGE_POS } from './blockAvatar';
 
 const SKIN = new THREE.Color('#f3d2b5');
 const HAIR = new THREE.Color('#2c211b');
@@ -617,6 +618,13 @@ export interface AvatarLook {
   apron?: boolean;
   /** 가슴 명찰 글자(예: 안내) */
   badge?: string;
+  /** 블록 장난감 스타일. 지정하지 않으면 매니저는 MANAGER_BLOCK_LOOK을 따른다. */
+  block?: boolean;
+}
+
+/** 이 외형을 블록 아바타로 그릴지. */
+export function isBlockLook(look: AvatarLook): boolean {
+  return look.block ?? (!!look.manager && MANAGER_BLOCK_LOOK);
 }
 
 export class Avatar {
@@ -702,6 +710,23 @@ export class Avatar {
     };
     this.root.add(this.body);
     this.body.position.y = HIP_Y;
+    if (isBlockLook(this.look)) {
+      this.body.add(this.head);
+      buildBlockAvatar(this, add);
+      if (this.look.badge) {
+        const badge = nameBadgeMesh(this.look.badge);
+        badge.position.copy(BLOCK_BADGE_POS);
+        badge.rotation.set(0, 0, 0);
+        this.body.add(badge);
+        this.meshes.push(badge);
+      }
+      this.attachProps();
+      return;
+    }
+    this.head.scale.setScalar(1);
+    this.eyes.geometry.dispose();
+    this.eyes.geometry = eyesGeometry();
+    this.eyes.position.set(0, -0.01, 0.192);
     add(this.body, bodyGeometry(outfit)).position.y = -0.01;
     if (wearApron) {
       add(this.body, apronGeometry()).position.y = -0.01;
@@ -730,6 +755,11 @@ export class Avatar {
       leg.position.set(sx * 0.065, HIP_Y + 0.01, 0);
       add(leg, legGeometry());
     }
+    this.attachProps();
+  }
+
+  /** 책·잔·물뿌리개를 손 자리에 붙인다(둥근·블록 아바타 공통). */
+  private attachProps(): void {
     this.body.add(this.book);
     this.book.position.set(0, 0.2, 0.2);
     this.book.rotation.x = -0.55;
@@ -750,6 +780,7 @@ export class Avatar {
       && !!look.manager === !!this.look.manager
       && !!look.apron === !!this.look.apron
       && (look.badge || '') === (this.look.badge || '')
+      && isBlockLook(look) === isBlockLook(this.look)
     ) return;
     this.look = { ...look };
     this.build();
