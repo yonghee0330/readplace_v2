@@ -8,6 +8,7 @@ import { checkManagerCode, loadManagerSession, saveManagerSession } from './core
 import { readParams } from './core/params';
 import { warmHometownDong } from './net/nickname';
 import { registerServiceWorker } from './pwa/register';
+import { createEntrance } from './ui/entrance';
 import { LoadingScreen } from './ui/loading';
 import { fetchBucheonWeather, weatherAria } from './weather/bucheon';
 
@@ -38,18 +39,27 @@ void fetchBucheonWeather(params.weather).then((w) => {
 let entered = false;
 let asManager = loadManagerSession();
 
+// 시작 화면 입구 장면(지하 계단 → 복도 → 초록 문). 자동 시작·WebGL 실패 때는 없이 진행
+const entrance = params.autostart ? null : createEntrance(startEl);
+
+if (params.debug && entrance) (window as unknown as { __entrance?: unknown }).__entrance = entrance;
+
 async function enter(): Promise<void> {
   if (entered) return;
   entered = true;
   gateEl.hidden = true;
-  const openMs = reducedMotion ? 0 : 950;
-  if (openMs) {
+  if (entrance && !reducedMotion) {
+    // 계단을 내려가 문으로 들어가는 연출. 화면을 한 번 더 누르면 건너뛴다.
     startEl.classList.add('is-opening');
-    await new Promise((r) => setTimeout(r, openMs));
+    const skip = () => entrance.skip();
+    startEl.addEventListener('pointerdown', skip);
+    await entrance.play();
+    startEl.removeEventListener('pointerdown', skip);
   }
-  startEl.hidden = true;
   const loading = new LoadingScreen();
   loading.show();
+  startEl.hidden = true;
+  entrance?.dispose();
   await startApp(params, canvas, loading, reducedMotion, { manager: asManager });
 }
 

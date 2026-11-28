@@ -56,51 +56,24 @@ button { font: inherit; }
     max(28px, env(safe-area-inset-bottom))
     max(20px, env(safe-area-inset-left));
 }
-.start-doorway {
-  position: absolute;
-  inset: 0 0 22% 0;
-  display: grid;
-  place-items: center;
-  perspective: 1600px;
-  pointer-events: none;
+/* 입구 3D 장면(지하 계단·복도·초록 문). 준비되면 서서히 나타난다 */
+.start-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  opacity: 0; transition: opacity 0.9s ease;
 }
-.start-glow {
-  position: absolute;
-  width: min(460px, 86vw);
-  height: min(580px, 70vh);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 200, 120, 0.2), transparent 68%);
-  filter: blur(12px);
+.start-canvas.is-ready { opacity: 1; }
+/* 문으로 들어설 때 화면을 채우는 주황빛 */
+.start-flash {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 45%, #ffe2ae 0%, #f6b566 45%, #c97a34 100%);
 }
-.start-door-art {
-  position: relative;
-  width: min(320px, 72vw);
-  height: min(430px, 58vh);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-radius: 6px;
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(196, 164, 106, 0.18);
-  transform-style: preserve-3d;
+/* 글자 뒤 어둠: 화면 아래쪽 전체를 부드럽게 눌러 계단 아래가 어둠에 잠기듯 */
+.start-stage::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(12, 10, 8, 0.62) 42%, rgba(12, 10, 8, 0.9));
+  transition: opacity 0.6s ease;
 }
-.start-leaf {
-  background-image: url('./assets/start-door.jpg');
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
-  transform-style: preserve-3d;
-  transition: transform 1.05s cubic-bezier(0.4, 0.05, 0.2, 1);
-}
-.start-leaf-l {
-  background-position: left center;
-  transform-origin: left center;
-  border-radius: 6px 0 0 6px;
-}
-.start-leaf-r {
-  background-position: right center;
-  transform-origin: right center;
-  border-radius: 0 6px 6px 0;
-}
+.start.is-opening .start-stage::before { opacity: 0; }
 .start-words {
   position: absolute;
   z-index: 4;
@@ -111,7 +84,6 @@ button { font: inherit; }
   text-align: center;
   padding: 22px 18px 8px;
   color: #f3e8d4;
-  background: linear-gradient(180deg, transparent, rgba(14, 12, 10, 0.78) 34%, rgba(14, 12, 10, 0.92));
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
 }
 .start-kicker {
@@ -242,23 +214,14 @@ button { font: inherit; }
 }
 .start-enter:active { transform: translateY(0); }
 
-/* 문 열림 */
-.start.is-opening .start-leaf-l { transform: rotateY(-78deg); }
-.start.is-opening .start-leaf-r { transform: rotateY(78deg); }
+/* 입장: 글자는 물러나고 장면만 남는다 */
 .start.is-opening .start-words {
   opacity: 0;
   transform: translate(-50%, 12px);
   transition: opacity 0.45s ease, transform 0.45s ease;
+  pointer-events: none;
 }
-.start.is-opening .start-wall {
-  opacity: 0.35;
-  transition: opacity 0.9s ease;
-}
-.start.is-opening .start-glow {
-  opacity: 0.9;
-  transform: scale(1.4);
-  transition: opacity 0.9s ease, transform 0.9s ease;
-}
+.start.is-opening .start-stage { pointer-events: none; }
 
 /* 정원 가득 */
 .full { background: #14110e; color: #f3e8d4; }
@@ -268,7 +231,7 @@ button { font: inherit; }
 .full-copy { margin: 0 0 28px; line-height: 1.75; color: rgba(236, 220, 190, 0.78); font-size: 15px; }
 
 /* ---------- 로딩 ---------- */
-.loading { transition: opacity 0.6s ease; background: #14110e; }
+.loading { transition: opacity 0.6s ease; background: radial-gradient(ellipse at 50% 45%, #5b3716 0%, #2a1a0e 45%, #14110e 100%); }
 .loading.is-leaving { opacity: 0; pointer-events: none; }
 .loading-inner { width: min(320px, 80vw); text-align: center; }
 .loading-title { margin: 0 0 22px; font-family: var(--serif); font-size: 20px; letter-spacing: 0.06em; color: #f3e8d4; }
@@ -286,9 +249,7 @@ button { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .loading, .loading-fill, .start-enter,
-  .start-leaf, .start-words, .start-wall, .start-glow { transition: none !important; }
-  .start.is-opening .start-leaf-l,
-  .start.is-opening .start-leaf-r { transform: none; }
+  .start-words, .start-canvas { transition: none !important; }
 }
 
 /* ---------- 공통 ---------- */
