@@ -203,6 +203,9 @@ npx supabase functions deploy kakao-search
 - 정적 소품은 재질별로 병합합니다(재질 하나 = 드로우콜 하나). 책은 InstancedMesh 2개(표지·페이지)를 씁니다.
 - 그림자는 시작할 때와 품질을 바꿀 때만 다시 그립니다(`shadowMap.autoUpdate = false`).
 
+## 사진 출처
+- 창밖 풍경 `src/assets/wonmi-street.jpg`: "경기도 부천시 원미구청 앞 원미동사람들의 거리.jpg" © Narubaru7, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 위키미디어 공용(2026-01-11 촬영, 2026-11-29 내려받음). 2048×1536으로 줄이기만 했고 내용은 바꾸지 않았습니다. 앱 설정 창 아래에도 출처를 표기합니다.
+
 ## 알려진 한계
 
 - Local 모드는 **같은 브라우저의 탭끼리만** 함께 있는 것처럼 보입니다. 다른 기기끼리 만나려면 ws 서버나 Realtime 서비스가 필요합니다(단계 5). 20명 제한도 그렇게 연결된 사람들에게만 적용됩니다. GitHub Pages 기본 배포는 브라우저끼리 연결되지 않아, 각자 혼자 있는 것으로 보입니다.

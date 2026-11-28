@@ -80,7 +80,8 @@ export class SettingsSheet {
       <label class="field field-row toggle"><span>모션 줄이기</span><input type="checkbox" data-set="reducedMotion" /></label>
       <label class="field field-row toggle"><span>NPC 독자 표시</span><input type="checkbox" data-set="npc" /></label>
       <label class="field field-row toggle"><span>키보드로 걷기 (WASD·방향키)</span><input type="checkbox" data-set="keyboardMove" /></label>
-      <p class="field-note">설정은 이 브라우저에만 저장돼요.</p>`;
+      <p class="field-note">설정은 이 브라우저에만 저장돼요.</p>
+      <p class="field-note">창밖 사진: 원미구청 앞 원미동사람들의 거리 © Narubaru7, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a> (<a href="https://commons.wikimedia.org/wiki/File:%EA%B2%BD%EA%B8%B0%EB%8F%84_%EB%B6%80%EC%B2%9C%EC%8B%9C_%EC%9B%90%EB%AF%B8%EA%B5%AC%EC%B2%AD_%EC%95%9E_%EC%9B%90%EB%AF%B8%EB%8F%99%EC%82%AC%EB%9E%8C%EB%93%A4%EC%9D%98_%EA%B1%B0%EB%A6%AC.jpg" target="_blank" rel="noopener">위키미디어 공용</a>), 크기만 줄여 사용</p>`;
 
     b.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((btn) =>
       btn.addEventListener('click', () => {

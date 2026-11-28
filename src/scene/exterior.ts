@@ -1,8 +1,13 @@
-// 창밖: 하늘·실루엣·가로등·나무, 날씨에 따라 비·눈·맑음 연출.
+// 창밖: 원미동 실사 풍경(streetView) + 날씨에 따라 비·눈·맑음 연출.
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { WeatherKind } from '../weather/bucheon';
-import { skylineTexture, skyTexture, treeTexture } from './textures';
+import { ROOM } from './layout';
+import { buildStreetView } from './streetView';
+
+/** 사진 밝기 배율(실내 노출에 맞춤) */
+const TONE = 1.25;
+const SKY = new THREE.Color(0.62, 0.72, 0.84);
 
 export interface Exterior {
   group: THREE.Group;
@@ -17,53 +22,17 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
   const group = new THREE.Group();
   group.name = 'exterior';
 
-  const skyMat = new THREE.MeshBasicMaterial({ map: skyTexture(), color: new THREE.Color(1.5, 1.5, 1.5), fog: false });
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(80, 32), skyMat);
-  sky.position.set(0, 9, -26);
-  group.add(sky);
+  // 실사 창밖 풍경(원미동 사람들의 거리). 창에서 멀리(14m) 크게 세워, 걸어 다녀도 먼 풍경처럼 천천히 움직인다
+  const street = buildStreetView(r, { cx: 1.3, z: ROOM.z0 - 14, w: 16, eyeY: 1.8 });
+  group.add(street.group);
+  // 비스듬히 볼 때 사진 밖이 비지 않게 뒤에 하늘빛 판
+  const backMat = new THREE.MeshBasicMaterial({ color: 0x9fb4cc, fog: false });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(140, 70), backMat);
+  back.position.set(0, 10, street.planeZ - 0.5);
+  group.add(back);
+  const tone = new THREE.Color();
 
-  const layers = [
-    { z: -22, color: '#a3a9ad', lit: 0.05, tall: 0.31, w: 56, h: 18, k: 1.0 },
-    { z: -16, color: '#747a7b', lit: 0.1, tall: 0.34, w: 42, h: 13, k: 0.95 },
-    { z: -10.5, color: '#454842', lit: 0.16, tall: 0.38, w: 30, h: 9, k: 0.9 },
-  ];
-  for (const l of layers) {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(l.w, l.h),
-      new THREE.MeshBasicMaterial({ map: skylineTexture(r.fork(`sky-${l.z}`), l.color, l.lit, l.tall), color: new THREE.Color(l.k, l.k, l.k), transparent: true, depthWrite: false }),
-    );
-    m.position.set(r.range(-2, 2), l.h / 2 - 0.6, l.z);
-    group.add(m);
-  }
-
-  for (const [x, z, s] of [[-5.5, -8.2, 3.8], [5.2, -8.8, 4.4], [-0.2, -14, 3.8]] as const) {
-    const tree = new THREE.Mesh(
-      new THREE.PlaneGeometry(s, s),
-      new THREE.MeshBasicMaterial({ map: treeTexture(r.fork(`tree-${x}`), '#3f483e'), transparent: true, depthWrite: false }),
-    );
-    tree.position.set(x, s / 2 - 0.6, z);
-    group.add(tree);
-  }
-
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshStandardMaterial({ color: 0x3b3d3c, roughness: 0.28, metalness: 0.1 }));
-  road.rotation.x = -Math.PI / 2;
-  road.position.set(0, -0.35, -13);
-  group.add(road);
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95 }));
-  wall.position.set(0, 0.2, -6.2);
-  group.add(wall);
-
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 4.2, 10), new THREE.MeshStandardMaterial({ color: 0x2c2d2b, roughness: 0.6 }));
-  pole.position.set(-0.9, 1.75, -5.4);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), pole.material);
-  arm.position.set(-0.6, 3.8, -5.4);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 0.12, 14), pole.material);
-  head.position.set(-0.3, 3.74, -5.4);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.8, 0.5).multiplyScalar(5) }));
-  glow.position.set(-0.3, 3.66, -5.4);
-  group.add(pole, arm, head, glow);
-
-  const box = { x0: -5, x1: 5, y0: -0.4, y1: 4.5, z0: -3.5, z1: -9 };
+  const box = { x0: -5, x1: 6, y0: -0.4, y1: 4.5, z0: ROOM.z0 - 0.3, z1: -9 };
   let mode: WeatherKind | 'off' = 'off';
   let drops = new Float32Array(0);
   let speeds = new Float32Array(0);
@@ -109,26 +78,11 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
 
   const setWeather = (kind: WeatherKind, particleBudget: number) => {
     mode = kind;
-    // 하늘 톤
-    if (kind === 'clear') skyMat.color.setRGB(1.85, 1.75, 1.55);
-    else if (kind === 'snow') skyMat.color.setRGB(1.65, 1.7, 1.78);
-    else skyMat.color.setRGB(1.5, 1.5, 1.5);
-
-    // 길 반사(비·눈은 젖은 느낌, 맑음은 덜 반짝)
-    const roadMat = road.material as THREE.MeshStandardMaterial;
-    if (kind === 'clear') {
-      roadMat.roughness = 0.72;
-      roadMat.metalness = 0.02;
-      roadMat.color.setHex(0x4a4c49);
-    } else if (kind === 'snow') {
-      roadMat.roughness = 0.45;
-      roadMat.metalness = 0.06;
-      roadMat.color.setHex(0x5a5e62);
-    } else {
-      roadMat.roughness = 0.28;
-      roadMat.metalness = 0.1;
-      roadMat.color.setHex(0x3b3d3c);
-    }
+    // 사진 톤: 맑음은 그대로, 비는 어둡고 탁하게, 눈은 차갑고 옅게
+    if (kind === 'clear') street.setTone(tone.setRGB(TONE, TONE * 0.99, TONE * 0.96), 1);
+    else if (kind === 'snow') street.setTone(tone.setRGB(TONE * 0.92, TONE * 0.95, TONE), 0.55);
+    else street.setTone(tone.setRGB(TONE * 0.62, TONE * 0.66, TONE * 0.72), 0.5);
+    backMat.color.copy(tone).multiply(SKY);
 
     if (kind === 'clear' || particleBudget <= 0) {
       drops = new Float32Array(0);
@@ -158,6 +112,7 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
 
   let tAcc = 0;
   const update = (dt: number) => {
+    street.update(dt);
     if (!lines.visible || mode === 'clear' || mode === 'off') return;
     tAcc += dt;
     const n = speeds.length;
