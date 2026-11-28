@@ -22,6 +22,7 @@ import { buildEventBoard, type EventBoardProp } from './props/eventBoard';
 import { buildMoimPoster, type MoimPosterProp } from './props/moimPoster';
 import { buildCurationBooks, buildCurationFrame, type CurationProp } from './props/curationTable';
 import { buildSnowman, type SnowmanProp } from './props/snowman';
+import { buildBanner, buildCrate, buildCubby, buildDeck } from './props/realStore';
 import { buildCounterSign } from './props/counterSign';
 import { buildPortalGlow, buildPortals, type PortalGlow } from './props/portals';
 import { buildCeiling, buildFloor, buildWalls } from './props/room';
@@ -114,6 +115,9 @@ function buildOneSpace(
   buildScreen(bucket, rng);
   buildRug(bucket);
   buildCurationFrame(bucket, rng);
+  buildDeck(bucket, rng, books);
+  buildCubby(bucket, rng, books);
+  buildCrate(bucket, rng, books);
   buildPortals(bucket);
   buildContactShadows(bucket);
   const lamps = buildLamps(bucket);
@@ -133,6 +137,8 @@ function buildOneSpace(
   if (curation) group.add(curation.group);
   const snowman = id === 'hub' ? buildSnowman(rng) : null;
   if (snowman) group.add(snowman.group);
+  const banner = id === 'hub' ? buildBanner() : null;
+  if (banner) group.add(banner);
   const counterSign = id === 'hub' ? buildCounterSign() : null;
   if (counterSign) group.add(counterSign);
   const floor = group.getObjectByName('merged:floor')!;

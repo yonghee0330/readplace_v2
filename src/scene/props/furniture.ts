@@ -91,6 +91,16 @@ export function buildReadingTable(bucket: MergeBucket, rng: Rng, books: BookColl
   const handle = new THREE.TorusGeometry(0.025, 0.007, 8, 16, Math.PI);
   bucket.add('ceramic', handle, at(trs(0.093, h + 0.05, -0.12, 0, 0, -Math.PI / 2)), 0xd9c6a5);
 
+  // 긴 테이블 가운데를 따라 표지가 보이게 세운 책(실제 매장처럼 양쪽을 번갈아 봄)
+  if (w > 2) {
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const bx = -w / 2 + 0.55 + (i * (w - 0.75)) / (n - 1);
+      const face = i % 2 === 0 ? 0 : Math.PI;
+      displayBook(at(trs(bx, h, (i % 2 === 0 ? 0.1 : -0.1) + 0.14, 0, face + r.range(-0.12, 0.12))), r, books, bucket);
+    }
+  }
+
   CHAIRS.forEach((c, i) => buildChair(bucket, r.fork(`chair-${i}`), trs(c.x, 0, c.z, 0, c.ry)));
 }
 

@@ -103,6 +103,14 @@ export interface SpaceLayout {
   curation: (Placement & { w: number; d: number; h: number }) | null;
   /** 크리스마스 책 눈사람(소나무 스툴 위). 앞(+로컬 z)이 손님 쪽 */
   snowman: Placement | null;
+  /** 마루 단(실제 비북스의 좌식 평상). x·z는 중심, 앞(+z)이 낮은 단. step은 낮은 단의 깊이 */
+  deck: { x: number; z: number; w: number; d: number; h: number; step: number } | null;
+  /** 큐레이션 매대와 등을 맞댄 칸막이 책장(3×2칸 + 비스듬한 진열 상판). 앞(+로컬 z)이 칸 쪽 */
+  cubby: (Placement & { w: number; d: number; h: number }) | null;
+  /** 검은 스툴 위 노란 책 상자 */
+  crate: Placement | null;
+  /** 벽에 건 파란 현수막(밤이 밀려온다) */
+  banner: { x: number; z: number; ry: number; w: number; h: number; y: number } | null;
   floorLamps: Placement[];
   pendants: { x: number; z: number; drop: number }[];
   floorPlants: { x: number; z: number; scale: number }[];
@@ -154,78 +162,96 @@ function emptyBase(id: SpaceId, label: string, room: RoomBounds): Omit<SpaceLayo
     seminarTable: null, seminarChairs: [], whiteboard: null, seminarMonitor: null,
     soloDesk: null, soloChair: null,
     sofa: null, coffeeTable: null, rug: null, screen: null,
-    theaters: [], theater: null, stage: null, bench: null, barTable: null, eventBoard: null, counter: null, curation: null, snowman: null,
+    theaters: [], theater: null, stage: null, bench: null, barTable: null, eventBoard: null, counter: null, curation: null, snowman: null, deck: null, cubby: null, crate: null, banner: null,
   };
 }
 
 /** 중앙 허브 — 테이블·서가·창가 바·매대·소파만 */
 function makeHub(): SpaceLayout {
+  // 실제 비북스(부천 원미동 지하) 배치를 옮김(2026-11 매장 영상 기준):
+  //  · 입구(+z)에서 들어서면 가운데에 큐레이션 매대 + 칸막이 책장 섬이 먼저 보인다
+  //  · 왼쪽 안쪽 구석: 벽 서가 아래 좌식 마루 단
+  //  · 오른쪽 안쪽: 서가에 둘러싸인 긴 원목 테이블(책 진열), 그 너머 세미나실
   const room = roomOf(9, 7);
-  // 8인 중앙 테이블(긴 변 3석 + 양끝 1석). 오른쪽에 큐레이션 매대를 두려고 왼쪽으로 옮김
-  const tableX = -0.95;
+  // 긴 테이블(양쪽 3석 + 왼쪽 끝 1석). 오른쪽 끝은 벽 서가라 비움
+  const tableX = 1.9;
+  const tableZ = -0.75;
   const tableW = 2.45;
   const tableD = 1.12;
   const seatOff = 0.5;
   const along = 0.78;
   const chairs: Placement[] = [
-    { x: tableX - along, z: -(tableD / 2 + seatOff), ry: 0 },
-    { x: tableX, z: -(tableD / 2 + seatOff), ry: 0 },
-    { x: tableX + along, z: -(tableD / 2 + seatOff), ry: 0 },
-    { x: tableX - along, z: tableD / 2 + seatOff, ry: Math.PI },
-    { x: tableX, z: tableD / 2 + seatOff, ry: Math.PI },
-    { x: tableX + along, z: tableD / 2 + seatOff, ry: Math.PI },
-    { x: tableX - (tableW / 2 + seatOff), z: 0, ry: Math.PI / 2 },
-    { x: tableX + tableW / 2 + seatOff, z: 0, ry: -Math.PI / 2 },
+    { x: tableX - along, z: tableZ - (tableD / 2 + seatOff), ry: 0 },
+    { x: tableX, z: tableZ - (tableD / 2 + seatOff), ry: 0 },
+    { x: tableX + along, z: tableZ - (tableD / 2 + seatOff), ry: 0 },
+    { x: tableX - along, z: tableZ + tableD / 2 + seatOff, ry: Math.PI },
+    { x: tableX, z: tableZ + tableD / 2 + seatOff, ry: Math.PI },
+    { x: tableX + along, z: tableZ + tableD / 2 + seatOff, ry: Math.PI },
+    { x: tableX - (tableW / 2 + seatOff), z: tableZ, ry: Math.PI / 2 },
   ];
   const sofa = { x: 3.05, z: 2.05, ry: -Math.PI / 2, w: 1.85, d: 0.85 };
-  // 입구에서 들어서면 오른쪽 앞 큐레이션 매대가 먼저 보이게 살짝 오른쪽을 봄
-  const spawn = { x: 0.2, z: 2.55, ry: Math.PI - 0.45 };
+  // 들어서면 가운데 왼쪽 큐레이션 섬이 먼저 보이게 살짝 왼쪽을 봄
+  const spawn = { x: 0.2, z: 2.55, ry: Math.PI + 0.3 };
+  // 마루 단: 뒤벽 서가 앞, 왼쪽 벽 서가 옆
+  const deck = { x: -3.06, z: -2.565, w: 2.12, d: 1.23, h: 0.42, step: 0.5 };
+  const deckFront = deck.z + deck.d / 2;
+  const deckSeatZ = deck.z - deck.d / 2 + (deck.d - deck.step) * 0.55;
   // 측벽(+서가가 비는 칸)에 붙인 문형 포털. 벽면 x≈±4.5
   const doorX = 4.32;
   const portals: PortalDef[] = [
-    { to: 'seminar', x: -doorX, z: -2.45, ry: Math.PI / 2, label: '세미나실', w: 0.82, d: 0.2 },
-    { to: 'cinema', x: doorX, z: -2.45, ry: -Math.PI / 2, label: '영화감상실', w: 0.82, d: 0.2 },
+    // 세미나실은 실제처럼 긴 테이블 너머. 1인 작업실은 원래 자리(오른쪽 앞) 그대로.
+    // 왼쪽 안쪽 벽은 마루 단 서가가 차지해, 영화감상실 문이 마루 단 옆으로 온다
+    { to: 'cinema', x: -doorX, z: -1.25, ry: Math.PI / 2, label: '영화감상실', w: 0.82, d: 0.2 },
+    { to: 'seminar', x: doorX, z: -2.45, ry: -Math.PI / 2, label: '세미나실', w: 0.82, d: 0.2 },
     { to: 'lecture', x: -doorX, z: 1.2, ry: Math.PI / 2, label: '계단식 강연장', w: 0.82, d: 0.2 },
     { to: 'solo', x: doorX, z: 1.2, ry: -Math.PI / 2, label: '1인 작업실', w: 0.82, d: 0.2 },
   ];
   return {
     ...emptyBase('hub', '서점 중앙', room),
     openings: [
-      { cx: -2.2, w: 1.55, y0: 1.0, y1: 2.5, kind: 'window' },
+      // 왼쪽 창 자리는 마루 단 위 벽 서가가 차지(실제 매장은 지하라 창이 없다)
       { cx: 0.15, w: 1.7, y0: 1.0, y1: 2.5, kind: 'window' },
       { cx: 2.5, w: 1.55, y0: 1.0, y1: 2.5, kind: 'window' },
       // 앞벽 출입문(로컬 x는 앞벽에서도 월드 x)
       { cx: 0, w: 1.05, y0: 0, y1: 2.2, kind: 'door' },
     ],
     shelves: [
-      { x: -4.28, z: -0.1, ry: Math.PI / 2, w: 1.35, wing: 'A' },
+      { x: -4.28, z: 0.05, ry: Math.PI / 2, w: 1.2, wing: 'A' },
       { x: -4.28, z: 2.55, ry: Math.PI / 2, w: 1.0, wing: 'A' },
       { x: 4.28, z: -0.1, ry: -Math.PI / 2, w: 1.35, wing: 'C' },
       { x: 4.28, z: 2.55, ry: -Math.PI / 2, w: 1.0, wing: 'C' },
       { x: -3.0, z: 3.28, ry: Math.PI, w: 1.2, wing: 'A' },
       { x: 3.0, z: 3.28, ry: Math.PI, w: 1.2, wing: 'C' },
+      // 마루 단을 ㄱ자로 감싸는 벽 서가(왼쪽 벽 + 뒤벽)
+      { x: -4.28, z: -2.5, ry: Math.PI / 2, w: 1.3, wing: 'A' },
+      { x: -3.55, z: -3.34, ry: 0, w: 1.1, wing: 'A' },
+      { x: -2.5, z: -3.34, ry: 0, w: 0.95, wing: 'A' },
     ],
     islands: [],
-    readingTable: { x: tableX, z: 0, ry: 0, w: tableW, d: tableD, h: 0.74 },
+    readingTable: { x: tableX, z: tableZ, ry: 0, w: tableW, d: tableD, h: 0.74 },
     // 들어오면 먼저 마주하는 큐레이션 매대(0.1평 문학상 후보작). 앞면이 입구(+z)를 봄
-    curation: { x: 2.3, z: -0.3, ry: -0.3, w: 1.85, d: 0.8, h: 0.82 },
-    // 게시판 오른쪽 벽 앞: 크리스마스 책 눈사람(스툴 뒤가 벽에 붙음)
-    snowman: { x: 1.8, z: -3.3, ry: -0.1 },
+    curation: { x: -0.55, z: 0.78, ry: 0.1, w: 1.85, d: 0.8, h: 0.82 },
+    // 매대와 등을 맞댄 칸막이 책장(칸은 창가 쪽을 봄)
+    cubby: { x: -0.6, z: 0.02, ry: Math.PI + 0.1, w: 1.35, d: 0.42, h: 0.92 },
+    crate: { x: -1.78, z: 0.5, ry: 0.35 },
+    deck,
     chairs,
     barTable: { x: 0.15, z: -3.05, ry: 0, w: 2.4, d: 0.42, h: 1.05 },
     // 창가 바테이블 중심 뒤 벽 — 포스트잇 코르크 보드
     eventBoard: { x: 0.15, z: -3.42, ry: 0, w: 1.55, h: 1.4 },
     counter: { x: -2.55, z: 2.55, ry: 0.15, w: 1.35, d: 0.52, h: 0.98 },
+    // 게시판 오른쪽 벽 앞: 크리스마스 책 눈사람(스툴 뒤가 벽에 붙음)
+    snowman: { x: 1.8, z: -3.3, ry: -0.1 },
     sofa,
     coffeeTable: { x: 1.85, z: 2.05, ry: Math.PI / 2, w: 0.75, d: 0.42, h: 0.4 },
     rug: { x: 2.45, z: 2.05, w: 2.0, d: 2.0 },
     floorLamps: [{ x: 3.65, z: 2.85, ry: 0 }],
     pendants: [
-      { x: tableX, z: 0, drop: 0.95 },
+      { x: tableX, z: tableZ, drop: 0.95 },
       { x: 2.45, z: 2.05, drop: 1.0 },
     ],
     floorPlants: [
-      { x: -3.7, z: -3.0, scale: 1.0 },
+      { x: 0.62, z: 0.5, scale: 0.8 },
       { x: 3.7, z: -3.0, scale: 0.9 },
       { x: 1.2, z: 3.0, scale: 0.85 },
     ],
@@ -237,6 +263,10 @@ function makeHub(): SpaceLayout {
       { id: 'bar-1', x: -0.7, z: -2.7, ry: Math.PI, y: 0.72, approach: 1 },
       { id: 'bar-2', x: 0.15, z: -2.7, ry: Math.PI, y: 0.72, approach: 1 },
       { id: 'bar-3', x: 1.0, z: -2.7, ry: Math.PI, y: 0.72, approach: 1 },
+      // 마루 단: 윗단 좌식 의자 둘 + 아랫단 방석 하나. 단 앞에서 올라앉는다
+      { id: 'deck-1', x: deck.x - 0.55, z: deckSeatZ, ry: 0, y: deck.h + 0.1, approach: 1, from: { x: deck.x - 0.55, z: deckFront + 0.4 } },
+      { id: 'deck-2', x: deck.x + 0.5, z: deckSeatZ, ry: 0, y: deck.h + 0.1, approach: 1, from: { x: deck.x + 0.5, z: deckFront + 0.4 } },
+      { id: 'deck-3', x: deck.x - 0.05, z: deckFront - deck.step * 0.5, ry: 0, y: deck.h / 2 + 0.06, approach: 1, from: { x: deck.x - 0.05, z: deckFront + 0.4 } },
       // 카운터 손님 쪽(방 안, -z) 높은 바 스툴 — 카운터를 바라보고 앉는다
       { id: 'counter-1', x: -2.93, z: 2.04, ry: 0.15, y: 0.72, approach: -1 },
       // 카운터 안쪽(매니저 자리): 뒤 서가 오른쪽 빈 곳, 카운터를 바라보고 앉는다. 오른쪽(+x)에서 들어간다.
@@ -248,10 +278,10 @@ function makeHub(): SpaceLayout {
       { x: 0.8, z: 2.3, ry: Math.PI },
       { x: -0.6, z: 2.2, ry: Math.PI },
       { x: 2.0, z: 1.0, ry: -2.2 },
-      { x: -2.0, z: 1.0, ry: 2.2 },
+      { x: -2.0, z: 1.3, ry: 2.2 },
       { x: 0.0, z: 1.85, ry: Math.PI },
-      { x: 2.1, z: -0.4, ry: -1.2 },
-      { x: -2.1, z: -0.4, ry: 1.2 },
+      { x: 0.9, z: 1.4, ry: -1.2 },
+      { x: -2.3, z: -0.6, ry: 1.2 },
     ],
     portals,
   };
@@ -489,6 +519,10 @@ export function applyLayout(id: SpaceId): SpaceLayout {
   assignOrClear(COUNTER, L.counter);
   assignOrClear(CURATION, L.curation);
   assignOrClear(SNOWMAN, L.snowman);
+  assignOrClear(DECK, L.deck);
+  assignOrClear(CUBBY, L.cubby);
+  assignOrClear(CRATE, L.crate);
+  assignOrClear(BANNER, L.banner);
   PORTALS.splice(0, PORTALS.length, ...L.portals);
   return L;
 }
@@ -552,6 +586,10 @@ export const EVENT_BOARD: { x: number; z: number; ry: number; w: number; h: numb
 export const COUNTER: Placement & { w: number; d: number; h: number } = { ...(HUB.counter!) };
 export const CURATION: Placement & { w: number; d: number; h: number } = { ...(HUB.curation!) };
 export const SNOWMAN: Placement = { ...(HUB.snowman!) };
+export const DECK: { x: number; z: number; w: number; d: number; h: number; step: number } = { ...(HUB.deck!) };
+export const CUBBY: Placement & { w: number; d: number; h: number } = { ...(HUB.cubby!) };
+export const CRATE: Placement = { ...(HUB.crate!) };
+export const BANNER: { x: number; z: number; ry: number; w: number; h: number; y: number } = { x: 0, z: 0, ry: 0, w: 0, h: 0, y: 0, _empty: true } as never;
 export const FLOOR_LAMPS: Placement[] = [...HUB.floorLamps];
 export const PENDANTS: { x: number; z: number; drop: number }[] = [...HUB.pendants];
 export const FLOOR_PLANTS: { x: number; z: number; scale: number }[] = [...HUB.floorPlants];
@@ -622,6 +660,14 @@ export function colliders(): Collider[] {
   if (isPresent(COUNTER)) rect(COUNTER.x, COUNTER.z, COUNTER.w, COUNTER.d, COUNTER.ry, COUNTER.h);
   if (isPresent(CURATION)) rect(CURATION.x, CURATION.z, CURATION.w, CURATION.d + 0.05, CURATION.ry, CURATION.h + 0.3);
   if (isPresent(SNOWMAN)) rect(SNOWMAN.x, SNOWMAN.z, 0.54, 0.3, SNOWMAN.ry, 1.15);
+  if (isPresent(CUBBY)) rect(CUBBY.x, CUBBY.z, CUBBY.w, CUBBY.d, CUBBY.ry, CUBBY.h + 0.3);
+  if (isPresent(CRATE)) rect(CRATE.x, CRATE.z, 0.46, 0.4, 0, 0.9);
+  if (isPresent(DECK)) {
+    const ids = SEATS.filter((s) => s.id.startsWith('deck-')).map((s) => s.id);
+    // 단 전체(걷기는 막고, 누르면 가까운 자리에 앉기) + 자리마다 개별 히트 박스
+    rect(DECK.x, DECK.z, DECK.w, DECK.d, 0, DECK.h, ids);
+    for (const s of SEATS.filter((seat) => seat.id.startsWith('deck-'))) rect(s.x, s.z, 0.5, 0.5, 0, s.y + 0.45, [s.id]);
+  }
   if (isPresent(BENCH)) {
     const ids = SEATS.filter((s) => s.id.startsWith('bench-')).map((s) => s.id);
     rect(BENCH.x, BENCH.z, BENCH.w, BENCH.d, 0, BENCH.h + 0.06, ids);

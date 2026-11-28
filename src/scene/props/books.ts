@@ -75,7 +75,7 @@ export class BookCollector {
   }
 }
 
-function bookColor(r: Rng, base?: string): THREE.Color {
+export function bookColor(r: Rng, base?: string): THREE.Color {
   const c = new THREE.Color(base ?? r.pick(BOOK_PALETTE));
   const hsl = { h: 0, s: 0, l: 0 };
   c.getHSL(hsl);

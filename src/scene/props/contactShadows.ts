@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MergeBucket, trs } from '../geom';
 import {
-  BAR_TABLE, BENCH, CHAIRS, COFFEE_TABLE, COUNTER, CURATION, FLOOR_LAMPS, FLOOR_PLANTS, ISLANDS,
+  BAR_TABLE, BENCH, CHAIRS, COFFEE_TABLE, COUNTER, CRATE, CUBBY, CURATION, DECK, FLOOR_LAMPS, FLOOR_PLANTS, ISLANDS,
   READING_TABLE, SEMINAR_CHAIRS, SNOWMAN, SEMINAR_TABLE, SHELF, SHELVES, SOFA, SOLO_CHAIR,
   SOLO_DESK, STAGE, STORE_CHAIRS, STORE_TABLE, THEATERS, isPresent,
 } from '../layout';
@@ -18,6 +18,9 @@ export function buildContactShadows(bucket: MergeBucket): void {
   for (const s of SHELVES) add(s.x + Math.sin(s.ry) * 0.04, s.z + Math.cos(s.ry) * 0.04, s.w + pad, SHELF.d + pad, s.ry, 0.9);
   for (const isl of ISLANDS) add(isl.x, isl.z, isl.w + pad, isl.d + pad, isl.ry, 0.88);
   if (isPresent(SNOWMAN)) add(SNOWMAN.x, SNOWMAN.z, 0.5 + pad, 0.26 + pad, SNOWMAN.ry, 0.75);
+  if (isPresent(CUBBY)) add(CUBBY.x, CUBBY.z, CUBBY.w + pad, CUBBY.d + pad, CUBBY.ry, 0.75);
+  if (isPresent(CRATE)) add(CRATE.x, CRATE.z, 0.4, 0.4, CRATE.ry, 0.6);
+  if (isPresent(DECK)) add(DECK.x, DECK.z + 0.03, DECK.w + pad, DECK.d + pad, 0, 0.9);
   if (isPresent(CURATION)) add(CURATION.x, CURATION.z, CURATION.w + pad, CURATION.d + pad, CURATION.ry, 0.7);
   if (isPresent(READING_TABLE)) add(READING_TABLE.x, READING_TABLE.z, READING_TABLE.w + pad, READING_TABLE.d + pad, 0, 0.85);
   if (isPresent(STORE_TABLE)) add(STORE_TABLE.x, STORE_TABLE.z, STORE_TABLE.w + pad, STORE_TABLE.d + pad, 0, 0.88);
