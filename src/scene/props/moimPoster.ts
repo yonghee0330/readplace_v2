@@ -36,16 +36,16 @@ function paint(ctx: CanvasRenderingContext2D): void {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#a4502e';
   ctx.font = `700 34px ${sans}`;
-  ctx.fillText('이달의 서가 · 2026.11', 56, 100);
+  ctx.fillText('이달의 서가 · 2026.12', 56, 100);
 
   ctx.fillStyle = '#2a211a';
   ctx.font = `900 118px ${serif}`;
-  ctx.fillText('11월', 52, 235);
+  ctx.fillText('12월', 52, 235);
   ctx.fillText('비모임', 52, 360);
 
   ctx.fillStyle = '#4a4038';
   ctx.font = `500 33px ${sans}`;
-  ctx.fillText('늦가을, 책 한 권과 함께', 56, 425);
+  ctx.fillText('겨울밤, 책 한 권과 함께', 56, 425);
   ctx.fillStyle = '#6a5e52';
   ctx.font = `400 27px ${sans}`;
   ctx.fillText('부천 원미동 비북스에서 열리는', 56, 468);
@@ -85,7 +85,7 @@ function paint(ctx: CanvasRenderingContext2D): void {
   ctx.font = `700 31px ${sans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('눌러서 11월 모임 보기 →', TW / 2, by + bh / 2 + 1);
+  ctx.fillText('눌러서 12월 모임 보기 →', TW / 2, by + bh / 2 + 1);
 }
 
 
@@ -239,7 +239,7 @@ function canvasFace(w: number, h: number, pw: number, ph: number, draw: (ctx: Ca
   return { mesh, redraw: () => { draw(ctx); tex.needsUpdate = true; } };
 }
 
-/** 중앙 홀 포스트잇 보드 양쪽 벽에 하나씩 붙는 포스터 두 장(왼쪽 11월 비모임, 오른쪽 서귤 북토크). 허브 전용. */
+/** 중앙 홀 포스트잇 보드 양쪽 벽에 하나씩 붙는 포스터 두 장(왼쪽 12월 비모임, 오른쪽 서귤 북토크). 허브 전용. */
 export function buildMoimPoster(): MoimPosterProp | null {
   if (!isPresent(EVENT_BOARD) || EVENT_BOARD.w < 0.2) return null;
   const { x, z, ry } = EVENT_BOARD;
@@ -309,7 +309,7 @@ export function buildMoimPoster(): MoimPosterProp | null {
     hits: [
       { mesh: c.mesh, url: POINT_URL, toast: '독서포인트 주문서 페이지를 열어요' },
       { mesh: d.mesh, url: YOUTH_URL, toast: '청소년 책사줄게 참여 페이지를 열어요' },
-      { mesh: a.mesh, url: MOIM_URL, toast: '11월 비모임 페이지를 열어요' },
+      { mesh: a.mesh, url: MOIM_URL, toast: '12월 비모임 페이지를 열어요' },
       { mesh: b.mesh, url: BTALK_URL, toast: '서귤 북토크 페이지를 열어요' },
     ],
   };

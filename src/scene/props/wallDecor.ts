@@ -6,13 +6,15 @@ import { ROOM, currentSpaceId } from '../layout';
 
 export function buildWallDecor(bucket: MergeBucket, rng: Rng): void {
   const r = rng.fork('decor');
-  const signM = trs(-ROOM.w * 0.22, 2.48, ROOM.z0 + 0.02);
-  const sign = bevelBox(0.9, 0.28, 0.04, 0.008);
-  projectUV(sign, 'x', { offset: [r.float(), r.float()] });
-  bucket.add('walnut', sign, signM);
-  bucket.add('paper', bevelBox(0.78, 0.18, 0.01, 0.002), signM.clone().multiply(trs(0, 0, 0.025)), 0xf4ead8);
-
-  if (currentSpaceId() !== 'hub') return;
+  // 허브 뒤벽의 글자 없는 간판은 뺐다(포스터 위에 빈 판으로만 보였음). 서브룸은 그대로.
+  if (currentSpaceId() !== 'hub') {
+    const signM = trs(-ROOM.w * 0.22, 2.48, ROOM.z0 + 0.02);
+    const sign = bevelBox(0.9, 0.28, 0.04, 0.008);
+    projectUV(sign, 'x', { offset: [r.float(), r.float()] });
+    bucket.add('walnut', sign, signM);
+    bucket.add('paper', bevelBox(0.78, 0.18, 0.01, 0.002), signM.clone().multiply(trs(0, 0, 0.025)), 0xf4ead8);
+    return;
+  }
 
   const frame = (m: THREE.Matrix4, w: number, h: number, mat: string) => {
     bucket.add('walnut', bevelBox(w + 0.04, h + 0.04, 0.03, 0.004), m);
