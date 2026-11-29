@@ -49,10 +49,12 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const COATS = ['#2f3a4f', '#4a3b34', '#6b6f73', '#8a3d35', '#3f5a48', '#a2998a', '#23262b', '#7a6a4f'];
-const PANTS = ['#22252b', '#33363d', '#2b3550', '#4b4a48'];
-const SKIN = ['#e3c2a4', '#d6ad8c', '#edd0b5'];
+const COATS = ['#2c3442', '#463a35', '#5d6165', '#6f3f3a', '#3c4a41', '#59544c', '#22252a', '#544a3b', '#1f2126', '#4d5560'];
+const PANTS = ['#1c1e23', '#2a2c32', '#232b40', '#34332f'];
+const SKIN = ['#d2ac8e', '#c79f80', '#dbb89c'];
 const FRAMES = 8;
+/** 흐림 정도(프레임을 1/BLUR로 줄였다 늘린다) */
+const BLUR = 4;
 
 function limb(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w: number, color: string): void {
   ctx.strokeStyle = color;
@@ -64,12 +66,52 @@ function limb(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number,
   ctx.stroke();
 }
 
+/** 굵기가 달라지는 팔다리(양 끝이 둥근 사다리꼴) */
+function taper(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, color: string): void {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const nx = -Math.sin(a), ny = Math.cos(a);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x0 + nx * w0 / 2, y0 + ny * w0 / 2);
+  ctx.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+  ctx.arc(x1, y1, w1 / 2, a + Math.PI / 2, a - Math.PI / 2, true);
+  ctx.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2);
+  ctx.arc(x0, y0, w0 / 2, a - Math.PI / 2, a + Math.PI / 2, true);
+  ctx.fill();
+}
+
+/**
+ * 프레임마다 살짝 흐리게(줄였다 늘리기 — ctx.filter가 없는 브라우저에서도 같게) 하고 옅은 대기색을 얹는다.
+ * 멀리 유리 너머로 보이는 사람이라 또렷한 윤곽보다 '지나가는 기척'만 남긴다.
+ */
+function soften(src: HTMLCanvasElement, FW: number, FH: number, S: number): HTMLCanvasElement {
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const o = out.getContext('2d')!;
+  const sm = document.createElement('canvas');
+  sm.width = Math.round(FW / S);
+  sm.height = Math.round(FH / S);
+  const c = sm.getContext('2d')!;
+  c.imageSmoothingEnabled = o.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = o.imageSmoothingQuality = 'high';
+  for (let i = 0; i < FRAMES; i++) {
+    c.clearRect(0, 0, sm.width, sm.height);
+    c.drawImage(src, i * FW, 0, FW, FH, 0, 0, sm.width, sm.height);
+    o.drawImage(sm, 0, 0, sm.width, sm.height, i * FW, 0, FW, FH);
+  }
+  o.globalCompositeOperation = 'source-atop';
+  o.fillStyle = 'rgba(120,128,138,0.08)';
+  o.fillRect(0, 0, out.width, out.height);
+  return out;
+}
+
 /** 그린 사람 위에만 빛(오른쪽 위 햇빛)과 그늘을 얹어 평면적인 느낌을 줄인다. */
 function light(ctx: CanvasRenderingContext2D, x: number, w: number, h: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   const g = ctx.createLinearGradient(x + w, 0, x, h);
-  g.addColorStop(0, 'rgba(255,244,222,0.30)');
+  g.addColorStop(0, 'rgba(255,244,222,0.14)');
   g.addColorStop(0.45, 'rgba(255,244,222,0)');
   g.addColorStop(1, 'rgba(8,12,22,0.42)');
   ctx.fillStyle = g;
@@ -95,6 +137,11 @@ function walkerSheet(r: Rng): THREE.CanvasTexture {
   const longCoat = r.chance(0.5);
   const hat = r.chance(0.3);
   const bag = r.chance(0.4);
+  const pocket = r.chance(0.4); // 겨울이라 주머니에 손 넣고 걷는 사람
+  const longHair = !hat && r.chance(0.35);
+  const scarf = r.chance(0.45);
+  const scarfCol = r.pick(['#7b3a36', '#8c8578', '#39465c', '#55604f']);
+  const shoe = r.pick(['#17171a', '#2a221d', '#3a3b3f']);
   for (let i = 0; i < FRAMES; i++) {
     const ph = (i / FRAMES) * Math.PI * 2;
     ctx.save();
@@ -104,64 +151,89 @@ function walkerSheet(r: Rng): THREE.CanvasTexture {
     const hipY = -118 + bob;
     const shY = hipY - 74;
     const leg = (phase: number, col: string) => {
-      const a = Math.sin(phase) * 0.46;
-      const bend = Math.max(0, -Math.cos(phase)) * 0.75;
+      const a = Math.sin(phase) * 0.36;
+      const bend = Math.max(0, -Math.cos(phase)) * 0.62 + 0.06;
       const kx = Math.sin(a) * 58, ky = hipY + Math.cos(a) * 58;
-      const fx = kx + Math.sin(a - bend) * 56, fy = ky + Math.cos(a - bend) * 56;
-      limb(ctx, 0, hipY, kx, ky, 15, col);
-      limb(ctx, kx, ky, fx, fy, 13, col);
-      limb(ctx, fx - 2, fy + 2, fx + 11, fy + 3, 8, '#1a1a1c');
+      const fx = kx + Math.sin(a - bend) * 54, fy = ky + Math.cos(a - bend) * 54;
+      taper(ctx, 0, hipY, kx, ky, 19, 13, col);
+      taper(ctx, kx, ky, fx, fy, 13, 8.5, col);
+      // 신발(앞코가 진행 방향)
+      ctx.fillStyle = shoe;
+      ctx.beginPath();
+      ctx.ellipse(fx + 5, fy + 3, 11, 4.6, (a - bend) * -0.5, 0, Math.PI * 2);
+      ctx.fill();
     };
     const arm = (phase: number, col: string) => {
-      const a = Math.sin(phase) * 0.42;
-      const ex = Math.sin(a) * 34, ey = shY + 8 + Math.cos(a) * 34;
-      const hx = ex + Math.sin(a + 0.3) * 30, hy = ey + Math.cos(a + 0.3) * 30;
-      limb(ctx, 0, shY + 8, ex, ey, 12, col);
-      limb(ctx, ex, ey, hx, hy, 11, col);
-      ctx.fillStyle = skin;
-      ctx.beginPath();
-      ctx.arc(hx, hy + 2, 5.5, 0, Math.PI * 2);
-      ctx.fill();
+      const a = pocket ? 0.12 : Math.sin(phase) * 0.3;
+      const fore = pocket ? 0.75 : 0.28;
+      const ex = Math.sin(a) * 36 - 1, ey = shY + 9 + Math.cos(a) * 36;
+      const hx = ex + Math.sin(a + fore) * 31, hy = ey + Math.cos(a + fore) * 31;
+      taper(ctx, -1, shY + 9, ex, ey, 13, 10.5, col);
+      taper(ctx, ex, ey, hx, hy, 10.5, 8, col);
+      if (!pocket) {
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.ellipse(hx + 1, hy + 3, 4.2, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
-    leg(ph + Math.PI, shade(pants, 0.72));
-    arm(ph, shade(coat, 0.72));
+    const hem = longCoat ? 112 : 82;
+    leg(ph + Math.PI, shade(pants, 0.7));
+    arm(ph, shade(coat, 0.7));
     leg(ph, pants);
-    // 몸통(겨울 외투)
+    // 몸통(겨울 외투 옆모습: 등은 완만하게, 앞섶은 살짝 불룩)
     ctx.fillStyle = coat;
     ctx.beginPath();
-    ctx.roundRect(-17, shY, 34, (longCoat ? 108 : 84), 13);
+    ctx.moveTo(-9, shY - 1);
+    ctx.quadraticCurveTo(-19, shY + 4, -17, shY + 34);
+    ctx.quadraticCurveTo(-18, shY + hem * 0.7, -16 - (longCoat ? 2 : 0), shY + hem);
+    ctx.lineTo(15 + (longCoat ? 2 : 0), shY + hem);
+    ctx.quadraticCurveTo(18, shY + hem * 0.6, 17, shY + 30);
+    ctx.quadraticCurveTo(16, shY + 6, 8, shY - 1);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    // 외투 주름·그늘(등 쪽은 어둡게)
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.beginPath();
-    ctx.roundRect(2, shY + 4, 12, longCoat ? 96 : 72, 8);
+    ctx.moveTo(-9, shY);
+    ctx.quadraticCurveTo(-19, shY + 4, -17, shY + 34);
+    ctx.quadraticCurveTo(-18, shY + hem * 0.7, -16, shY + hem);
+    ctx.lineTo(-7, shY + hem);
+    ctx.quadraticCurveTo(-10, shY + 40, -3, shY);
+    ctx.closePath();
     ctx.fill();
     if (bag) {
-      ctx.fillStyle = shade(coat, 0.55);
+      // 등에 멘 가방
+      ctx.fillStyle = shade(coat, 0.5);
       ctx.beginPath();
-      ctx.roundRect(-24, shY + 14, 14, 46, 6);
+      ctx.roundRect(-28, shY + 10, 15, 48, 7);
       ctx.fill();
     }
-    arm(ph + Math.PI, coat);
-    // 머리
-    limb(ctx, 1, shY - 2, 2, shY + 4, 11, skin);
-    ctx.fillStyle = hat ? shade(coat, 0.8) : hair;
-    ctx.beginPath();
-    ctx.arc(0, shY - 18, 14, 0, Math.PI * 2);
-    ctx.fill();
+    arm(ph + Math.PI, shade(coat, 0.94));
+    // 목·머리(얼굴은 진행 방향)
+    taper(ctx, 0, shY + 2, 2, shY - 8, 10, 9, shade(skin, 0.86));
     ctx.fillStyle = skin;
     ctx.beginPath();
-    ctx.ellipse(5, shY - 13.5, 10.5, 11.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(3.5, shY - 17, 10.2, 12.6, 0.08, 0, Math.PI * 2);
     ctx.fill();
-    if (hat) {
-      ctx.fillStyle = shade(coat, 0.8);
-      ctx.fillRect(-12, shY - 27, 28, 7);
+    // 머리카락(뒤통수와 정수리를 덮는다) 또는 비니
+    ctx.fillStyle = hat ? shade(coat, 0.62) : hair;
+    ctx.beginPath();
+    ctx.ellipse(0.5, shY - 20.5, 11.6, 11.2, 0.1, Math.PI * 0.62, Math.PI * 1.86);
+    ctx.quadraticCurveTo(4, shY - 24, -1, shY - 12);
+    ctx.closePath();
+    ctx.fill();
+    if (longHair) {
+      ctx.beginPath();
+      ctx.ellipse(-6, shY - 8, 7, 14, 0.15, 0, Math.PI * 2);
+      ctx.fill();
     }
-    // 목도리
-    limb(ctx, -6, shY + 3, 10, shY + 5, 9, shade(coat, 1.35));
+    // 목도리(있는 사람만)
+    if (scarf) limb(ctx, -7, shY + 2, 9, shY + 4, 9, scarfCol);
     ctx.restore();
     light(ctx, i * FW, FW, FH);
   }
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = new THREE.CanvasTexture(soften(cv, FW, FH, BLUR));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.repeat.set(1 / FRAMES, 1);
   return tex;
@@ -174,8 +246,8 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
   cv.width = FW * FRAMES;
   cv.height = FH;
   const ctx = cv.getContext('2d')!;
-  const coat = r.pick(COATS), pants = r.pick(PANTS), skin = r.pick(SKIN);
-  const frameCol = r.pick(['#b23b32', '#2f4f7a', '#3d3f42', '#d9d5cc']);
+  const coat = r.pick(['#2c3442', '#463a35', '#22252a', '#3c4a41', '#6f3f3a']), pants = r.pick(PANTS), skin = r.pick(SKIN);
+  const frameCol = r.pick(['#8c342d', '#2c4467', '#33353a', '#55585c']);
   for (let i = 0; i < FRAMES; i++) {
     const ph = (i / FRAMES) * Math.PI * 2;
     ctx.save();
@@ -183,7 +255,7 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
     const R = 44;
     const wheel = (cx: number) => {
       ctx.strokeStyle = '#1b1b1d';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.arc(cx, -R - 2, R, 0, Math.PI * 2);
       ctx.stroke();
@@ -211,8 +283,8 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
       const base = Math.atan2(dy, dx);
       const a = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d));
       const kx = hip.x + Math.cos(base - a) * L1, ky = hip.y + Math.sin(base - a) * L1;
-      limb(ctx, hip.x, hip.y, kx, ky, 15, col);
-      limb(ctx, kx, ky, px, py, 12, col);
+      taper(ctx, hip.x, hip.y, kx, ky, 19, 13, col);
+      taper(ctx, kx, ky, px, py, 13, 9, col);
       limb(ctx, px - 6, py + 3, px + 10, py + 3, 7, '#1a1a1c');
     };
     leg(ph + Math.PI, shade(pants, 0.7));
@@ -237,7 +309,8 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
     limb(ctx, bar.x - 12, bar.y - 2, bar.x + 6, bar.y - 4, 5, '#1d1d1f');
     // 상체(앞으로 살짝 숙임)
     const sh = { x: hip.x + 40, y: hip.y - 66 };
-    limb(ctx, hip.x, hip.y, sh.x, sh.y + 8, 34, coat);
+    taper(ctx, hip.x, hip.y, sh.x, sh.y + 8, 30, 34, coat);
+    taper(ctx, hip.x - 6, hip.y - 4, sh.x - 8, sh.y + 4, 12, 14, shade(coat, 0.78));
     limb(ctx, sh.x, sh.y + 10, bar.x - 2, bar.y - 4, 11, coat);
     ctx.fillStyle = skin;
     ctx.beginPath();
@@ -251,7 +324,7 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
     ctx.restore();
     light(ctx, i * FW, FW, FH);
   }
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = new THREE.CanvasTexture(soften(cv, FW, FH, BLUR));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.repeat.set(1 / FRAMES, 1);
   return tex;
@@ -383,6 +456,12 @@ export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: numb
   };
   actors.forEach(place);
   void toX;
+  // 확인용(?debug=1): 기다리지 않고 지금 창 앞을 지나가게 한다
+  if (typeof location !== 'undefined' && /[?&]debug=1/.test(location.search)) {
+    (window as unknown as { __street?: unknown }).__street = {
+      pass: (spread = 0.12) => actors.forEach((a, i) => { a.wait = 0; a.x = (i - 1) * W * spread; }),
+    };
+  }
 
   // 방 안에서 움직여도 창에 사진 가운데가 머물도록, 카메라 위치에 맞춰 풍경 전체를 반대쪽으로 밀어 준다
   // (시차를 대부분 상쇄 → 아주 먼 풍경처럼 보이고, 비스듬히 봐도 사진 가장자리가 드러나지 않는다)
