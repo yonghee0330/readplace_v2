@@ -1240,3 +1240,10 @@ button.pill:hover { background: rgba(36, 37, 31, 0.72); }
   font: 700 14px/1 var(--sans); touch-action: manipulation;
 }
 .curation-ig:focus-visible { outline: 2px solid #8a5a22; outline-offset: 2px; }
+
+/* 시작 화면: 문구 없이 버튼만. 매니저 입장은 오른쪽 위 모서리의 보이지 않는 버튼 */
+.start-m-corner {
+  position: absolute; top: 0; right: 0; z-index: 6; width: 56px; height: 56px;
+  background: transparent; border: 0; padding: 0; opacity: 0; cursor: default;
+}
+.start-m-corner:focus-visible { opacity: 1; outline: 2px solid rgba(255, 240, 210, 0.8); outline-offset: -6px; }
