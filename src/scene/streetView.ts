@@ -53,8 +53,6 @@ const COATS = ['#2c3442', '#463a35', '#5d6165', '#6f3f3a', '#3c4a41', '#59544c',
 const PANTS = ['#1c1e23', '#2a2c32', '#232b40', '#34332f'];
 const SKIN = ['#d2ac8e', '#c79f80', '#dbb89c'];
 const FRAMES = 8;
-/** 흐림 정도(프레임을 1/BLUR로 줄였다 늘린다) */
-const BLUR = 4;
 
 function limb(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w: number, color: string): void {
   ctx.strokeStyle = color;
@@ -78,32 +76,6 @@ function taper(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number
   ctx.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2);
   ctx.arc(x0, y0, w0 / 2, a - Math.PI / 2, a + Math.PI / 2, true);
   ctx.fill();
-}
-
-/**
- * 프레임마다 살짝 흐리게(줄였다 늘리기 — ctx.filter가 없는 브라우저에서도 같게) 하고 옅은 대기색을 얹는다.
- * 멀리 유리 너머로 보이는 사람이라 또렷한 윤곽보다 '지나가는 기척'만 남긴다.
- */
-function soften(src: HTMLCanvasElement, FW: number, FH: number, S: number): HTMLCanvasElement {
-  const out = document.createElement('canvas');
-  out.width = src.width;
-  out.height = src.height;
-  const o = out.getContext('2d')!;
-  const sm = document.createElement('canvas');
-  sm.width = Math.round(FW / S);
-  sm.height = Math.round(FH / S);
-  const c = sm.getContext('2d')!;
-  c.imageSmoothingEnabled = o.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = o.imageSmoothingQuality = 'high';
-  for (let i = 0; i < FRAMES; i++) {
-    c.clearRect(0, 0, sm.width, sm.height);
-    c.drawImage(src, i * FW, 0, FW, FH, 0, 0, sm.width, sm.height);
-    o.drawImage(sm, 0, 0, sm.width, sm.height, i * FW, 0, FW, FH);
-  }
-  o.globalCompositeOperation = 'source-atop';
-  o.fillStyle = 'rgba(120,128,138,0.08)';
-  o.fillRect(0, 0, out.width, out.height);
-  return out;
 }
 
 /** 그린 사람 위에만 빛(오른쪽 위 햇빛)과 그늘을 얹어 평면적인 느낌을 줄인다. */
@@ -233,7 +205,7 @@ function walkerSheet(r: Rng): THREE.CanvasTexture {
     ctx.restore();
     light(ctx, i * FW, FW, FH);
   }
-  const tex = new THREE.CanvasTexture(soften(cv, FW, FH, BLUR));
+  const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.repeat.set(1 / FRAMES, 1);
   return tex;
@@ -324,7 +296,7 @@ function bikeSheet(r: Rng): THREE.CanvasTexture {
     ctx.restore();
     light(ctx, i * FW, FW, FH);
   }
-  const tex = new THREE.CanvasTexture(soften(cv, FW, FH, BLUR));
+  const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.repeat.set(1 / FRAMES, 1);
   return tex;
