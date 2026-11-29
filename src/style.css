@@ -65,7 +65,7 @@ button { font: inherit; }
 /* 문으로 들어설 때 화면을 채우는 주황빛 */
 .start-flash {
   position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
-  background: radial-gradient(ellipse at 50% 45%, #ffe2ae 0%, #f6b566 45%, #c97a34 100%);
+  background: radial-gradient(ellipse at 50% 45%, #d9b382 0%, #a8733c 50%, #5c3b20 100%);
 }
 /* 글자 뒤 어둠: 화면 아래쪽 전체를 부드럽게 눌러 계단 아래가 어둠에 잠기듯 */
 .start-stage::before {

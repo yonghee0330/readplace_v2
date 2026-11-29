@@ -123,23 +123,19 @@ function bannerTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** 오른쪽 벽 위 노란 세로 배너 */
+/** 오른쪽 벽 위 노란 가로 현수막 */
 function yellowBannerTexture(): THREE.CanvasTexture {
-  const W = 420, H = 1400;
+  const W = 1400, H = 420;
   const [c, g] = cv(W, H);
   g.fillStyle = '#f2e63a';
   g.fillRect(0, 0, W, H);
-  g.save();
-  g.translate(W / 2, H / 2);
-  g.rotate(-Math.PI / 2);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#1c2a7a';
   g.font = `900 150px ${SANS}`;
-  g.fillText('BOOK & FLEA', 40, -70);
+  g.fillText('BOOK & FLEA', W / 2, 140);
   g.font = `900 120px ${SANS}`;
-  g.fillText('b.book day', 40, 90);
-  g.restore();
+  g.fillText('b.book day', W / 2, 300);
   return tex(c);
 }
 
@@ -219,9 +215,9 @@ function insideTexture(): THREE.CanvasTexture {
   const W = 512, H = 1024;
   const [c, g] = cv(W, H);
   const gr = g.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, '#ffd08a');
-  gr.addColorStop(0.55, '#f2a654');
-  gr.addColorStop(1, '#c97a34');
+  gr.addColorStop(0, '#e2b77c');
+  gr.addColorStop(0.55, '#cf8f4c');
+  gr.addColorStop(1, '#a8672f');
   g.fillStyle = gr;
   g.fillRect(0, 0, W, H);
   // 안쪽 나무 문
@@ -243,7 +239,7 @@ function insideTexture(): THREE.CanvasTexture {
   }
   g.globalAlpha = 1;
   const glow = g.createRadialGradient(256, 380, 20, 256, 380, 420);
-  glow.addColorStop(0, 'rgba(255,236,190,0.55)');
+  glow.addColorStop(0, 'rgba(255,236,190,0.22)');
   glow.addColorStop(1, 'rgba(255,200,120,0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, W, H);
@@ -499,11 +495,11 @@ export function createEntrance(host: HTMLElement): Entrance | null {
     for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 5.2) * 0.008);
     m.geometry.computeVertexNormals();
   }
-  // 오른쪽 벽 위 노란 배너(살짝 기울어 걸림)
+  // 오른쪽 벽 위 노란 현수막(가로로 걸림)
   {
-    const m = add(new THREE.PlaneGeometry(0.42, 1.4), std({ map: keep(yellowBannerTexture()), roughness: 0.85 }), HALF_W - 0.012, FLOOR_Y + 1.95, -(STAIR_LEN + 0.75));
+    const m = add(new THREE.PlaneGeometry(1.4, 0.42), std({ map: keep(yellowBannerTexture()), roughness: 0.85 }), HALF_W - 0.012, FLOOR_Y + 2.08, -(STAIR_LEN + 0.85));
     m.rotation.set(0, -Math.PI / 2, 0);
-    m.rotateZ(0.1);
+    m.rotateZ(0.015);
   }
 
   // ---- 복도 오른쪽: 원목 낮은 선반 + 소품 ----
@@ -585,14 +581,14 @@ export function createEntrance(host: HTMLElement): Entrance | null {
     // 문 안쪽(주황빛 현관)
     const inMat = basic({ map: keep(insideTexture()) });
     add(new THREE.PlaneGeometry(1.5, 2.5), inMat, 0, doorFloor + 1.2, DOOR_Z - 1.1);
-    const warm = basic({ color: 0xf0a352 });
+    const warm = basic({ color: 0xc08346 });
     for (const s of [-1, 1]) {
       const w = add(new THREE.PlaneGeometry(1.1, 2.5), warm, s * 0.62, doorFloor + 1.2, DOOR_Z - 0.55);
       w.rotation.y = -s * Math.PI / 2;
     }
-    const fl = add(new THREE.PlaneGeometry(1.3, 1.1), basic({ color: 0xd98f45 }), 0, doorFloor + 0.002, DOOR_Z - 0.55);
+    const fl = add(new THREE.PlaneGeometry(1.3, 1.1), basic({ color: 0xa9713a }), 0, doorFloor + 0.002, DOOR_Z - 0.55);
     fl.rotation.x = -Math.PI / 2;
-    const cl = add(new THREE.PlaneGeometry(1.3, 1.1), basic({ color: 0xffd9a0 }), 0, doorFloor + DOOR_H + 0.05, DOOR_Z - 0.55);
+    const cl = add(new THREE.PlaneGeometry(1.3, 1.1), basic({ color: 0xd9b27e }), 0, doorFloor + DOOR_H + 0.05, DOOR_Z - 0.55);
     cl.rotation.x = Math.PI / 2;
     // 원목 현판(문 왼쪽 벽) + 초인종
     const pl = add(new THREE.BoxGeometry(0.3, 0.22, 0.02), M.pine, -(DOOR_W / 2 + 0.07 + 0.17), doorFloor + 1.62, DOOR_Z + 0.012);
@@ -669,7 +665,7 @@ export function createEntrance(host: HTMLElement): Entrance | null {
   const T_STAIR = 2.5, T_HALL = 1.35, T_IN = 0.75;
   const TOTAL = T_STAIR + T_HALL + T_IN;
   const HALL_END = DOOR_Z + 1.25;
-  const doorOpenIdle = 0.88;
+  const doorOpenIdle = 0.16; // 살짝 열려 빛이 새는 정도
 
   const frame = (now: number) => {
     if (disposed) return;
@@ -693,14 +689,14 @@ export function createEntrance(host: HTMLElement): Entrance | null {
       } else {
         const k = Math.min(1, (a - T_STAIR - T_HALL) / T_IN);
         z = HALL_END + (DOOR_Z - 0.35 - HALL_END) * (k * k);
-        flashK = ease((k - 0.15) / 0.75);
+        flashK = ease((k - 0.5) / 0.5); // 눈부신 섬광 없이 끝에서만 부드럽게 넘어간다
       }
       // 걸음마다 살짝 출렁
       const stepPhase = z < 0 && z > -STAIR_LEN ? (-z / RUN) * Math.PI : (z * 2.6) * Math.PI;
       bob = Math.abs(Math.sin(stepPhase)) * -0.022;
       roll = Math.sin(stepPhase) * 0.006;
-      // 문: 복도에 들어설 즈음부터 활짝
-      open = doorOpenIdle + (1.72 - doorOpenIdle) * ease((a - T_STAIR + 0.35) / 1.15);
+      // 문: 복도를 걸어 다가가는 동안 천천히 열린다
+      open = doorOpenIdle + (1.72 - doorOpenIdle) * ease((a - T_STAIR - 0.1) / 1.2);
       const lk = ease(a / 1.6);
       lookY += (FLOOR_Y + 1.25 - lookY) * lk;
       lookZ = DOOR_Z - 1;
@@ -716,11 +712,11 @@ export function createEntrance(host: HTMLElement): Entrance | null {
     camera.lookAt(look);
     camera.rotation.z += roll;
     door.rotation.y = open;
-    // 문이 열릴수록 빛이 더 쏟아진다 + 잔잔한 일렁임
-    const glow = 0.55 + (open - doorOpenIdle) * 0.55 + Math.sin(t * 2.3) * 0.03 + Math.sin(t * 5.1) * 0.015;
-    spillMat.opacity = Math.min(1, glow * 0.8);
-    haloMat.opacity = Math.min(1, glow * 0.75);
-    doorLight.intensity = 5 + glow * 9;
+    // 문이 열릴수록 실내 불빛이 조금 더 비친다(은은하게)
+    const glow = 0.3 + (open - doorOpenIdle) * 0.16 + Math.sin(t * 2.3) * 0.015;
+    spillMat.opacity = glow * 0.55;
+    haloMat.opacity = glow * 0.3;
+    doorLight.intensity = 1.5 + glow * 4;
     flash.style.opacity = String(flashK);
     renderer.render(scene, camera);
   };
