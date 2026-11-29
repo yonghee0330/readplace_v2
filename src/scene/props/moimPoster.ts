@@ -5,11 +5,8 @@ import { EVENT_BOARD, isPresent } from '../layout';
 export const MOIM_URL = 'https://bbooks.co.kr/moim/';
 const TW = 720;
 const TH = 860;
-const BW = 720;
-const BH = 900;
 export const POINT_URL = 'https://bbooks.co.kr/point';
 export const YOUTH_URL = 'https://youth.bbooks.co.kr/adult.html';
-export const BTALK_URL = 'https://bbooks.co.kr/moim/m/btalk-seogyul-2611/';
 
 export interface PosterHit { mesh: THREE.Mesh; url: string; toast: string }
 export interface MoimPosterProp {
@@ -89,46 +86,6 @@ function paint(ctx: CanvasRenderingContext2D): void {
 }
 
 
-function paintBtalk(ctx: CanvasRenderingContext2D, cover: HTMLImageElement | null): void {
-  const sans = '"Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif';
-  ctx.fillStyle = '#404d73';
-  ctx.fillRect(0, 0, BW, BH);
-  // 협업 라벨(글자만)
-  ctx.fillStyle = '#fffdf8';
-  ctx.beginPath();
-  ctx.roundRect(70, 40, BW - 70, 62, [31, 0, 0, 31]);
-  ctx.fill();
-  ctx.fillStyle = '#1c1c20';
-  ctx.font = `700 27px ${sans}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('비북스 b.books  ✕  위즈덤하우스  ✕  yes24', 100, 72);
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#d9def0';
-  ctx.font = `400 25px ${sans}`;
-  ctx.fillText('잔꾀와 눈물과 육두문자로 써 내려간', 48, 162);
-  ctx.fillText('유쾌 발랄 여걸 활극의 탄생!', 48, 197);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `900 80px ${sans}`;
-  ctx.fillText('《채달금전》', 44, 282);
-  ctx.fillText('서귤 작가와의 만남', 44, 372);
-  // 신간 표지(크게)
-  const ch = 500;
-  const cw = ch * (301 / 486);
-  const cx = (BW - cw) / 2;
-  const cy = 392;
-  if (cover) {
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
-    ctx.drawImage(cover, cx, cy, cw, ch);
-    ctx.shadowColor = 'transparent';
-  } else {
-    ctx.fillStyle = '#7a3aa0';
-    ctx.fillRect(cx, cy, cw, ch);
-  }
-}
-
 function paintPoint(ctx: CanvasRenderingContext2D, cap: HTMLImageElement | null): void {
   const sans = '"Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif';
   ctx.fillStyle = '#e8f2fb';
@@ -185,13 +142,15 @@ function paintYouth(ctx: CanvasRenderingContext2D, art: HTMLImageElement | null)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = MAROON;
-  ctx.font = `800 54px ${sans}`;
-  ctx.fillText('청 소 년', TW / 2, 92);
-  ctx.font = `900 188px ${sans}`;
-  ctx.fillText('책사줄게', TW / 2, 262);
+  ctx.font = `800 46px ${sans}`;
+  ctx.fillText('청 소 년', TW / 2, 76);
+  ctx.font = `900 150px ${sans}`;
+  ctx.fillText('책사줄게', TW / 2, 218);
   if (art) {
-    const aw = 600, ah = aw * (art.naturalHeight / art.naturalWidth);
-    ctx.drawImage(art, (TW - aw) / 2 + 10, 636 - ah, aw, ah);
+    // 제목 아래 ~ 바닥 띠 사이에 맞춰 넣는다(제목과 겹치지 않게)
+    const top = 250, bottom = 636;
+    const ah = bottom - top, aw = ah * (art.naturalWidth / art.naturalHeight);
+    ctx.drawImage(art, (TW - aw) / 2 + 8, top, aw, ah);
   }
   ctx.fillStyle = MAROON;
   ctx.font = `800 31px ${sans}`;
@@ -239,18 +198,15 @@ function canvasFace(w: number, h: number, pw: number, ph: number, draw: (ctx: Ca
   return { mesh, redraw: () => { draw(ctx); tex.needsUpdate = true; } };
 }
 
-/** 중앙 홀 포스트잇 보드 양쪽 벽에 하나씩 붙는 포스터 두 장(왼쪽 12월 비모임, 오른쪽 서귤 북토크). 허브 전용. */
+/** 중앙 홀 포스트잇 보드 양쪽 벽에 하나씩 붙는 비모임 포스터(왼쪽). 오른쪽 서귤 북토크 포스터는 행사 종료로 내림. 허브 전용. */
 export function buildMoimPoster(): MoimPosterProp | null {
   if (!isPresent(EVENT_BOARD) || EVENT_BOARD.w < 0.2) return null;
   const { x, z, ry } = EVENT_BOARD;
   // 보드 양쪽 벽 틈(왼쪽 중심 x≈-1.13, 오른쪽 ≈1.36)의 중앙. 보드 기준 로컬 좌표.
   const lxL = -1.21;
-  const lxR = 1.215;
   const pw = 0.5;
   const ph1 = pw * (TH / TW);
-  const ph2 = pw * (BH / BW);
   const y1 = 0;
-  const y2 = 0;
   const root = new THREE.Group();
   root.name = 'posters';
   const group = new THREE.Group();
@@ -263,16 +219,8 @@ export function buildMoimPoster(): MoimPosterProp | null {
   a.mesh.userData.moimPoster = true;
   makeFrame(pw, ph1, lxL, y1, group, a.mesh);
 
-  let cover: HTMLImageElement | null = null;
-  const b = canvasFace(BW, BH, pw, ph2, (c) => paintBtalk(c, cover), 'btalk-poster-face');
-  b.mesh.userData.moimPoster = true;
-  makeFrame(pw, ph2, lxR, y2, group, b.mesh);
-  const img = new Image();
-  img.onload = () => { cover = img; b.redraw(); };
-  img.src = `${import.meta.env.BASE_URL}posters/chaedalgeumjeon.jpg`;
-
   // 웹폰트가 늦게 로드되면 한 번 더 그린다
-  void document.fonts?.ready.then(() => { a.redraw(); b.redraw(); });
+  void document.fonts?.ready.then(() => a.redraw());
 
   // 카운터 뒤 앞벽(출입문과 서가 사이 빈 벽)의 독서포인트 안내 포스터
   const pg = new THREE.Group();
@@ -310,7 +258,6 @@ export function buildMoimPoster(): MoimPosterProp | null {
       { mesh: c.mesh, url: POINT_URL, toast: '독서포인트 주문서 페이지를 열어요' },
       { mesh: d.mesh, url: YOUTH_URL, toast: '청소년 책사줄게 참여 페이지를 열어요' },
       { mesh: a.mesh, url: MOIM_URL, toast: '12월 비모임 페이지를 열어요' },
-      { mesh: b.mesh, url: BTALK_URL, toast: '서귤 북토크 페이지를 열어요' },
     ],
   };
 }

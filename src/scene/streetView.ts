@@ -298,7 +298,7 @@ export interface StreetView {
   planeZ: number;
 }
 
-export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: number; eyeY: number }): StreetView {
+export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: number; eyeY: number; win: { x: number; y: number; z: number } }): StreetView {
   const r = rng.fork('street');
   const W = opts.w, H = (W * 3) / 4;
   const bottom = opts.eyeY - (1 - HORIZON) * H;
@@ -384,7 +384,22 @@ export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: numb
   actors.forEach(place);
   void toX;
 
+  // 방 안에서 움직여도 창에 사진 가운데가 머물도록, 카메라 위치에 맞춰 풍경 전체를 반대쪽으로 밀어 준다
+  // (시차를 대부분 상쇄 → 아주 먼 풍경처럼 보이고, 비스듬히 봐도 사진 가장자리가 드러나지 않는다)
+  const camPos = new THREE.Vector3(opts.win.x, opts.win.y, opts.win.z + 4);
+  photo.onBeforeRender = (_r, _s, cam) => {
+    if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) camPos.setFromMatrixPosition(cam.matrixWorld);
+  };
+  const follow = () => {
+    const dz = Math.max(0.8, camPos.z - opts.win.z);
+    const k = (opts.win.z - opts.z) / dz;
+    const sx = THREE.MathUtils.clamp(0.78 * (opts.win.x - camPos.x) * k, -W, W);
+    const sy = THREE.MathUtils.clamp(0.6 * (opts.win.y - camPos.y) * k, -H * 0.45, H * 0.45);
+    group.position.set(sx, sy, 0);
+  };
+
   const update = (dt: number) => {
+    follow();
     if (reduced) return;
     uniforms.uTime.value += dt;
     for (const a of actors) {

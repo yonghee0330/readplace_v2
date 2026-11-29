@@ -23,7 +23,7 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
   group.name = 'exterior';
 
   // 실사 창밖 풍경(원미동 사람들의 거리). 창에서 멀리(14m) 크게 세워, 걸어 다녀도 먼 풍경처럼 천천히 움직인다
-  const street = buildStreetView(r, { cx: 1.3, z: ROOM.z0 - 14, w: 16, eyeY: 1.8 });
+  const street = buildStreetView(r, { cx: 2.5, z: ROOM.z0 - 14, w: 16, eyeY: 1.8, win: { x: 2.5, y: 1.75, z: ROOM.z0 } });
   group.add(street.group);
   // 비스듬히 볼 때 사진 밖이 비지 않게 뒤에 하늘빛 판
   const backMat = new THREE.MeshBasicMaterial({ color: 0x9fb4cc, fog: false });
