@@ -674,8 +674,10 @@ export function createEntrance(host: HTMLElement): Entrance | null {
     let z = START_Z, bob = 0, sway = Math.sin(t * 0.55) * 0.035, open = doorOpenIdle + Math.sin(t * 0.7) * 0.03;
     let lookY = FLOOR_Y + (portrait ? 0.15 : 0.1), lookZ = DOOR_Z, flashK = 0, roll = 0;
     if (playT >= 0) {
-      // 실제 시간 기준(탭이 느려져도 연출이 늘어지지 않게)
-      playT = frozen ?? (now - playStart) / 1000;
+      // 실제 시간 기준(탭이 느려져도 연출이 늘어지지 않게).
+      // rAF 시각은 클릭 처리 시각보다 조금 이를 수 있어(PC에서 흔함) 음수가 되면 0으로 막는다.
+      // 음수로 두면 '대기'로 되돌아가 연출이 영영 끝나지 않는다.
+      playT = frozen ?? Math.max(0, (now - playStart) / 1000);
       const a = playT;
       sway *= Math.max(0, 1 - a);
       if (a < T_STAIR) {
@@ -737,7 +739,17 @@ export function createEntrance(host: HTMLElement): Entrance | null {
 
   return {
     play: () => new Promise<void>((res) => {
-      done = res;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        done = null;
+        res();
+      };
+      // 안전장치: 화면 갱신이 멈추거나(가려진 탭 등) 그리기가 실패해도 입장은 반드시 이어진다
+      const guard = setTimeout(finish, (TOTAL + 1.2) * 1000);
+      done = finish;
       playT = 0;
       playStart = performance.now();
     }),
