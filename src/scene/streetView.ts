@@ -341,11 +341,12 @@ export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: numb
     a.footY = a.bike ? r.range(0.88, 0.92) : r.range(0.86, 0.93);
     const scale = (K * (a.footY - HORIZON) * H) / 1.7; // 사진 속 1m가 월드에서 몇 m인지
     a.h = (a.bike ? 1.78 : 1.72) * scale;
-    a.speed = (a.bike ? r.range(3.2, 4.4) : r.range(0.95, 1.4)) * scale;
-    a.fps = a.bike ? r.range(9, 12) : (a.speed / scale) * 6.4;
+    a.speed = (a.bike ? r.range(1.5, 2.0) : r.range(0.42, 0.62)) * scale; // 느긋하게
+    a.fps = a.bike ? r.range(4.5, 6) : (a.speed / scale) * 6.4;
     const half = W * 0.95;
-    a.x = first ? r.range(-half, half) : -a.dir * half;
-    a.wait = first ? 0 : r.range(a.bike ? 9 : 2, a.bike ? 24 : 11);
+    a.x = -a.dir * half;
+    // 가끔 한 명씩만: 지나간 뒤 한참 비워 둔다
+    a.wait = a.bike ? r.range(first ? 40 : 70, first ? 90 : 150) : r.range(first ? 3 : 25, first ? 30 : 70);
     const aspect = a.bike ? 288 / 256 : 128 / 256;
     const fh = a.h * (256 / 250) * (a.bike ? 1.05 : 1);
     a.mesh.scale.set(fh * aspect * a.dir, fh, 1);
@@ -369,7 +370,7 @@ export function buildStreetView(rng: Rng, opts: { cx: number; z: number; w: numb
     group.add(shadow, mesh);
   };
   if (!reduced) {
-    for (let i = 0; i < 4; i++) add(false);
+    for (let i = 0; i < 2; i++) add(false);
     add(true);
   }
 
