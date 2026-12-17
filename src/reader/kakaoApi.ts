@@ -28,14 +28,14 @@ export function getKakaoApiBase(): string {
 }
 
 function endpoints(): string[] {
-  const list: string[] = ['/api/kakao/search'];
-  if (apiBase) {
-    if (apiBase.includes('/functions/v1')) {
-      list.unshift(apiBase.endsWith('kakao-search') ? apiBase : `${apiBase}/kakao-search`);
-    } else {
-      list.unshift(`${apiBase}/api/kakao/search`);
-    }
+  // Edge를 쓰는 배포본(정적 호스팅)에는 /api가 없다. 예비로 부르면 진짜 실패 이유가 404로 덮이므로,
+  // 같은 Edge를 한 번 더 시도한다(잠깐 끊긴 경우).
+  if (apiBase.includes('/functions/v1')) {
+    const edge = apiBase.endsWith('kakao-search') ? apiBase : `${apiBase}/kakao-search`;
+    return [edge, edge];
   }
+  const list: string[] = ['/api/kakao/search'];
+  if (apiBase) list.unshift(`${apiBase}/api/kakao/search`);
   return [...new Set(list)];
 }
 
@@ -97,8 +97,10 @@ export async function searchKakaoBooks(
         last = {
           ok: false,
           error: data?.error || `http_${res.status}`,
-          message: data?.message || `검색 서버 응답 ${res.status}`,
+          message: (data?.ok === false && data.message) || `도서 검색 서버가 잠시 쉬고 있어요(${res.status}). 잠시 뒤 다시 해 주세요.`,
         };
+        // 우리 검색 함수가 이유를 알려 준 실패(결과 없음 등)는 다시 물어도 같다
+        if (data?.ok === false) break;
         continue;
       }
       if (data?.ok) {
@@ -110,7 +112,7 @@ export async function searchKakaoBooks(
       last = { ok: false, error: data?.error || 'upstream', message: data?.message };
     } catch (e) {
       if (signal?.aborted) throw e;
-      last = { ok: false, error: 'network', message: e instanceof Error ? e.message : '네트워크 오류' };
+      last = { ok: false, error: 'network', message: '도서 검색 서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.' };
     }
   }
   return last;
