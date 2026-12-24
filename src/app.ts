@@ -43,6 +43,7 @@ import { PostitStore } from './net/postit';
 import {
   COUNTER, EVENT_BOARD, PORTALS, SCREEN, SEATS, SPAWN, SPAWNS, applyLayout, colliders, currentSpaceId, isPresent, spaceCapacity, spaceLabel,
   type PortalDef, type SpaceId,
+  SPACE_ACCESS, SPACE_CLOSED_NOTE,
 } from './scene/layout';
 import { buildPostFx, type PostFx } from './scene/postfx';
 import { NavGrid } from './controls/pathfinding';
@@ -775,13 +776,15 @@ export async function startApp(
       <button type="button" class="btn btn-primary" data-act="enter">들어가기</button>
     </div>`;
   const portalCopy = portalSheet.body.querySelector('[data-portal-copy]') as HTMLElement;
+  const portalEnterBtn = portalSheet.body.querySelector('[data-act="enter"]') as HTMLButtonElement;
+  const portalCancelBtn = portalSheet.body.querySelector('[data-act="cancel"]') as HTMLButtonElement;
   portalSheet.body.querySelector('[data-act="cancel"]')!.addEventListener('click', () => {
     portalSheet.close();
   });
   portalSheet.body.querySelector('[data-act="enter"]')!.addEventListener('click', () => {
     const p = portalPending;
     portalSheet.close();
-    if (p) void enterSpace(p.to, p);
+    if (p && (p.to === 'hub' || SPACE_ACCESS[p.to] === 'open' || isManager)) void enterSpace(p.to, p);
   });
   portalSheet.onClose = () => {
     portalPending = null;
@@ -809,7 +812,16 @@ export async function startApp(
     portalPending = portal;
     portalPromptFor = portal.to;
     portalSheet.el.querySelector('.sheet-title')!.textContent = name;
-    portalCopy.textContent = `${name}${particleRo(name)} 들어가시겠습니까?`;
+    // 세미나실(모임 때·입장 코드)·강연장(행사 때)은 평소 닫혀 있다. 매니저는 준비를 위해 들어갈 수 있다
+    const access = portal.to === 'hub' ? 'open' : SPACE_ACCESS[portal.to];
+    const closed = access !== 'open' && !isManager;
+    portalEnterBtn.hidden = closed;
+    portalCancelBtn.textContent = closed ? '확인' : '여기에 머물기';
+    portalCopy.textContent = closed
+      ? `지금은 닫혀 있어요. ${SPACE_CLOSED_NOTE[access]}`
+      : access !== 'open'
+        ? `평소에는 닫혀 있는 공간이에요. 매니저로 ${name}${particleRo(name)} 들어가시겠습니까?`
+        : `${name}${particleRo(name)} 들어가시겠습니까?`;
     portalSheet.open();
   }
 
@@ -1371,6 +1383,8 @@ export async function startApp(
     catCam: (o: [number, number, number] | null) => { catCam = o; me.root.visible = !o; if (me.nameplate) me.nameplate.mesh.visible = !o; },
     meCam: (o: [number, number, number] | null) => { meCam = o; },
     lookCam: (o: [number, number, number, number, number, number] | null) => { lookCam = o; },
+    /** 확인용: 위에서 내려다볼 때 천장을 숨긴다 */
+    showCeiling: (on: boolean) => scene.traverse((o) => { if (o.name === 'merged:ceiling') o.visible = on; }),
     catDo: (kind: string) => cat?.perform(kind),
     catForce: (mode: Parameters<Cat['force']>[0], dur?: number) => cat?.force(mode, dur),
     npcCount: () => npcs.filter((n) => n.actor.root.visible).length,

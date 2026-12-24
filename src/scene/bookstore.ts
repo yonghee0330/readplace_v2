@@ -6,7 +6,7 @@ import type { LoadingScreen } from '../ui/loading';
 import { buildExterior, type Exterior } from './exterior';
 import { MergeBucket, trs } from './geom';
 import {
-  COUNTER, FLOOR_PLANTS, SPACE_ORDER, STORE_CHAIRS, applyLayout, type Placement, type SpaceId,
+  COUNTER, FLOOR_PLANTS, SPACE_ORDER, applyLayout, type Placement, type SpaceId,
 } from './layout';
 import { buildLighting, type Lighting } from './lighting';
 import { hasModel, loadOrFallback } from './loadOrFallback';
@@ -14,7 +14,7 @@ import { createMaterials } from './materials';
 import { BookCollector, fillCompartment, stackBooks } from './props/books';
 import { buildContactShadows } from './props/contactShadows';
 import {
-  buildBarTable, buildBench, buildChairAt, buildCoffeeTable, buildCounter, buildCounterStool, buildIslands, buildReadingTable,
+  buildBarTable, buildBench, buildCoffeeTable, buildCounter, buildCounterStool, buildIslands, buildReadingTable,
 } from './props/furniture';
 import { buildLamps } from './props/lamps';
 import { buildPlant } from './props/plants';
@@ -24,6 +24,7 @@ import { buildCurationBooks, buildCurationFrame, type CurationProp } from './pro
 import { buildSnowman, type SnowmanProp } from './props/snowman';
 import { buildBanner, buildCrate, buildCubby, buildDeck } from './props/realStore';
 import { buildCounterSign } from './props/counterSign';
+import { buildCarts, buildDisplaySigns, buildRacks, buildSteelTables, buildTableBench } from './props/displays';
 import { buildPortalGlow, buildPortals, type PortalGlow } from './props/portals';
 import { buildCeiling, buildFloor, buildWalls } from './props/room';
 import { buildShelves } from './props/shelf';
@@ -89,7 +90,8 @@ function buildOneSpace(
   const comps = buildShelves(bucket, rng.fork(`${id}-shelf`));
   const br = rng.fork(`${id}-books`);
   comps.forEach((c, i) => {
-    if (i % 2 === 1 && id === 'hub') return;
+    // 메인 홀은 실제 매장처럼 서가를 거의 다 채운다(드문드문 한 칸씩만 비움)
+    if (id === 'hub' && i % 9 === 4) return;
     if (i % 3 === 2 && id !== 'hub') return;
     fillCompartment(c, br.fork(`c${i}`), books, bucket);
   });
@@ -110,7 +112,6 @@ function buildOneSpace(
   buildStoreTable(bucket, rng, books);
   buildSeminar(bucket, rng, books);
   buildSoloRoom(bucket, rng, books);
-  STORE_CHAIRS.forEach((c, i) => buildChairAt(bucket, rng.fork(`extra-c-${i}`), trs(c.x, 0, c.z, 0, c.ry)));
   buildTheater(bucket, rng);
   buildScreen(bucket, rng);
   buildRug(bucket);
@@ -118,6 +119,10 @@ function buildOneSpace(
   buildDeck(bucket, rng, books);
   buildCubby(bucket, rng, books);
   buildCrate(bucket, rng, books);
+  buildSteelTables(bucket, rng, books);
+  buildRacks(bucket, rng, books);
+  buildCarts(bucket, rng, books);
+  buildTableBench(bucket, rng, books);
   buildPortals(bucket);
   buildContactShadows(bucket);
   const lamps = buildLamps(bucket);
@@ -141,6 +146,8 @@ function buildOneSpace(
   if (banner) group.add(banner);
   const counterSign = id === 'hub' ? buildCounterSign() : null;
   if (counterSign) group.add(counterSign);
+  const signs = id === 'hub' ? buildDisplaySigns() : null;
+  if (signs) group.add(signs);
   const floor = group.getObjectByName('merged:floor')!;
   floor.name = `merged:floor:${id}`;
   return {
@@ -172,8 +179,10 @@ export async function buildBookstore(
 
   await loading.begin('바닥·벽');
   for (const id of SPACE_ORDER) {
-    if (id === 'seminar') await loading.begin('서가');
-    if (id === 'cinema') await loading.begin('책');
+    if (id === 'seminar') {
+      await loading.begin('서가');
+      await loading.begin('책');
+    }
     if (id === 'lecture') await loading.begin('가구');
     const built = buildOneSpace(id, mats, rng.fork(id), sharedGlass);
     spaces[id] = built.view;

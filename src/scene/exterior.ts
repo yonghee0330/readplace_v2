@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { WeatherKind } from '../weather/bucheon';
-import { ROOM } from './layout';
+import { BACK_OPENINGS, ROOM } from './layout';
 import { buildStreetView } from './streetView';
 
 /** 사진 밝기 배율(실내 노출에 맞춤) */
@@ -23,7 +23,10 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
   group.name = 'exterior';
 
   // 실사 창밖 풍경(원미동 사람들의 거리). 창에서 멀리(14m) 크게 세워, 걸어 다녀도 먼 풍경처럼 천천히 움직인다
-  const street = buildStreetView(r, { cx: 2.5, z: ROOM.z0 - 14, w: 16, eyeY: 1.8, win: { x: 2.5, y: 1.75, z: ROOM.z0 } });
+  // 창들의 가운데를 사진 중심에 맞춘다
+  const wins = BACK_OPENINGS.filter((o) => o.kind === 'window');
+  const winX = wins.length ? wins.reduce((a, o) => a + o.cx, 0) / wins.length : 2.5;
+  const street = buildStreetView(r, { cx: winX, z: ROOM.z0 - 14, w: 16, eyeY: 1.8, win: { x: winX, y: 1.75, z: ROOM.z0 } });
   group.add(street.group);
   // 비스듬히 볼 때 사진 밖이 비지 않게 뒤에 하늘빛 판
   const backMat = new THREE.MeshBasicMaterial({ color: 0x9fb4cc, fog: false });
@@ -32,7 +35,7 @@ export function buildExterior(rng: Rng, rainCount: number): Exterior {
   group.add(back);
   const tone = new THREE.Color();
 
-  const box = { x0: -5, x1: 6, y0: -0.4, y1: 4.5, z0: ROOM.z0 - 0.3, z1: -9 };
+  const box = { x0: winX - 7, x1: winX + 5, y0: -0.4, y1: 4.5, z0: ROOM.z0 - 0.3, z1: -9 };
   let mode: WeatherKind | 'off' = 'off';
   let drops = new Float32Array(0);
   let speeds = new Float32Array(0);

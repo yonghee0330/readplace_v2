@@ -1,5 +1,5 @@
 // 우측 상단 「공간」— 허브·서브룸을 고르고 확인 후 이동.
-import { SPACE_ORDER, currentSpaceId, spaceCapacity, spaceLabel, type SpaceId } from '../scene/layout';
+import { SPACE_ACCESS, SPACE_ORDER, currentSpaceId, spaceCapacity, spaceLabel, type SpaceId } from '../scene/layout';
 import { Sheet } from './sheet';
 
 export class SpaceSheet {
@@ -9,7 +9,7 @@ export class SpaceSheet {
 
   constructor() {
     this.sheet.body.innerHTML = `
-      <p class="sheet-text">가고 싶은 공간을 고르세요. 포털로 걸어가도 같은 확인이 열려요.</p>
+      <p class="sheet-text">가고 싶은 공간을 고르세요. 세미나실은 모임이 열릴 때, 강연장은 행사가 있을 때 열려요.</p>
       <div class="space-list" data-list role="list"></div>`;
     this.list = this.sheet.body.querySelector('[data-list]')!;
     this.sheet.onClose = () => {
@@ -30,7 +30,7 @@ export class SpaceSheet {
       btn.disabled = current;
       btn.setAttribute('aria-current', current ? 'true' : 'false');
       btn.innerHTML = `<span class="space-item-name">${spaceLabel(id)}</span>
-        <span class="space-item-meta">${current ? '지금 여기 · ' : ''}최대 ${spaceCapacity(id)}명</span>`;
+        <span class="space-item-meta">${current ? '지금 여기 · ' : ''}${{ open: '', code: '모임 때 입장 코드 · ', event: '행사 때 열림 · ' }[SPACE_ACCESS[id]]}최대 ${spaceCapacity(id)}명</span>`;
       if (!current) {
         btn.addEventListener('click', () => {
           const pick = this.onPick;

@@ -26,6 +26,7 @@ export function buildStoolAt(bucket: MergeBucket, r: Rng, m: THREE.Matrix4): voi
 export function buildIslands(bucket: MergeBucket, rng: Rng, books: BookCollector): void {
   ISLANDS.forEach((isl, idx) => {
     const r = rng.fork(`island-${idx}`);
+    if (isl.style === 'steel') return; // 철제 매대는 displays.ts에서 만든다
     const { x, z, ry, w, d, h, kind } = isl;
     const base = trs(x, 0, z, 0, ry);
     const at = (m: THREE.Matrix4) => base.clone().multiply(m);
@@ -207,12 +208,9 @@ export function buildBarTable(bucket: MergeBucket, rng: Rng, books: BookCollecto
   const mug = new THREE.CylinderGeometry(0.038, 0.035, 0.09, 16);
   bucket.add('ceramic', mug, at(trs(w * 0.2, h + 0.045, 0)), 0xe8dfd0);
 
-  // 손님 쪽(+z, 방 안)에 높은 바 스툴 3개 — 좌석 bar-1..3과 맞춤
-  const stoolZ = 0.35;
-  const stoolXs = [-0.85, 0, 0.85];
-  stoolXs.forEach((sx, i) => {
-    const pos = new THREE.Vector3(sx, 0, stoolZ).applyMatrix4(base);
-    buildBarStool(bucket, r.fork(`stool-${i}`), trs(pos.x, 0, pos.z, 0, ry + Math.PI), 0.72);
+  // 손님 쪽(+z, 방 안)에 높은 바 스툴 — 좌석 bar-N 자리에
+  SEATS.filter((seat) => seat.id.startsWith('bar-')).forEach((seat, i) => {
+    buildBarStool(bucket, r.fork(`stool-${i}`), trs(seat.x, 0, seat.z, 0, ry + Math.PI), seat.y);
   });
 }
 

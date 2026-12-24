@@ -41,30 +41,33 @@ const SIT_DUR = 0.55;
 
 /** 허브 서가 앞을 한 바퀴 도는 지점(시계 방향, 카운터 근처에서 시작). */
 const HUB_SHELF_LOOP: Pt[] = [
-  { x: -3.55, z: 2.5 },
-  { x: -3.55, z: 0.4 },
-  { x: -3.4, z: -1.35 },
-  { x: -1.5, z: -1.7 },
-  { x: 0.2, z: -2.45 },
-  { x: 2.0, z: -2.45 },
-  { x: 3.6, z: -2.3 },
-  { x: 3.55, z: 0.4 },
-  { x: 3.55, z: 2.35 },
-  { x: 1.2, z: 2.7 },
-  { x: -1.5, z: 2.95 },
+  { x: -4.6, z: 3.9 },
+  { x: -6.05, z: 3.0 },
+  { x: -6.0, z: 1.0 },
+  { x: -2.9, z: 0.9 },
+  { x: -2.6, z: -2.2 },
+  { x: -0.5, z: -3.4 },
+  { x: 2.0, z: -3.3 },
+  { x: 5.6, z: -3.3 },
+  { x: 6.0, z: -1.9 },
+  { x: 3.4, z: 1.0 },
+  { x: 4.4, z: 2.6 },
+  { x: 3.6, z: 4.0 },
+  { x: 0.9, z: 3.4 },
+  { x: -1.4, z: 3.5 },
 ];
 
 type KeeperPhase = 'read' | 'stand' | 'patrol' | 'return' | 'sit';
 
 /** 중앙 홀 독자 2 · 서점지기 1 · 세미나 1 · 계단식 강연 1 */
 export const NPC_SPOTS: NpcSpot[] = [
-  { id: 'npc-hub-a', space: 'hub', x: -3.55, z: -0.15, ry: -Math.PI / 2 },
-  { id: 'npc-hub-b', space: 'hub', x: 3.55, z: 2.35, ry: Math.PI / 2 },
+  { id: 'npc-hub-a', space: 'hub', x: -6.15, z: 4.0, ry: -Math.PI / 2 },
+  { id: 'npc-hub-b', space: 'hub', x: 6.15, z: 1.2, ry: Math.PI / 2 },
   {
     id: 'npc-hub-keeper',
     space: 'hub',
     x: -2.1,
-    z: 3.1,
+    z: 4.6,
     ry: Math.PI + 0.15,
     y: 0.72,
     seatId: 'counter-2',
@@ -272,7 +275,7 @@ export function spawnNpcs(crowd: Crowd, rng: Rng): NpcReader[] {
         ry: spot.ry,
         y: spot.y ?? 0.72,
         approach: 1,
-        from: { x: -1.5, z: 3.05 },
+        from: { x: -1.5, z: 4.55 },
       };
       placeAtSeat(actor, seat);
       actor.setState('read', seat.id);

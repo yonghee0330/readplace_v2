@@ -1,6 +1,6 @@
 // 중앙 홀 포스트잇 보드 우측 포스터: 이달의 비모임 안내. 클릭하면 비북스 모임 페이지로 이동.
 import * as THREE from 'three';
-import { EVENT_BOARD, isPresent } from '../layout';
+import { COUNTER, EVENT_BOARD, ROOM, isPresent } from '../layout';
 
 export const MOIM_URL = 'https://bbooks.co.kr/moim/';
 const TW = 720;
@@ -225,7 +225,9 @@ export function buildMoimPoster(): MoimPosterProp | null {
   // 카운터 뒤 앞벽(출입문과 서가 사이 빈 벽)의 독서포인트 안내 포스터
   const pg = new THREE.Group();
   pg.name = 'point-poster';
-  pg.position.set(-1.14, 1.75, 3.42);
+  // 카운터 오른쪽 뒤 앞벽(출입문과 서가 사이)
+  const frontZ = ROOM.z1 - 0.08;
+  pg.position.set(COUNTER.x + 1.41, 1.75, frontZ);
   pg.rotation.y = Math.PI;
   root.add(pg);
   let cap: HTMLImageElement | null = null;
@@ -240,7 +242,7 @@ export function buildMoimPoster(): MoimPosterProp | null {
   // 독서포인트 포스터 왼쪽(카운터 쪽) 빈 벽의 청소년 책사줄게 캠페인 포스터. 클릭하면 어른 참여 페이지
   const yg = new THREE.Group();
   yg.name = 'youth-poster';
-  yg.position.set(-1.78, 1.75, 3.42);
+  yg.position.set(COUNTER.x + 0.77, 1.75, frontZ);
   yg.rotation.y = Math.PI;
   root.add(yg);
   let art: HTMLImageElement | null = null;
