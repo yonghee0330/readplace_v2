@@ -34,6 +34,8 @@ export interface Settings {
   /** BGM 볼륨 0~100 */
   musicVolume: number;
   keyboardMove: boolean;
+  /** 키보드 걷기 기본값을 켜짐으로 바꾼 것을 이 기기에 한 번 반영했다 */
+  keyboardDefaultOn?: boolean;
   introDismissed: boolean;
   /** 1인칭(손님 눈높이) 시점. 기본 켜짐, 끄면 멀리서 내 아바타를 보는 시점 */
   firstPerson: boolean;
@@ -85,12 +87,15 @@ export function loadSettings(): Settings {
     sound: false,
     music: true,
     musicVolume: DEFAULT_MUSIC_VOLUME,
-    keyboardMove: false,
+    keyboardMove: true,
+    keyboardDefaultOn: true,
     introDismissed: false,
     firstPerson: true,
     viewHintShown: false,
   });
   if (s.firstPerson === undefined) s.firstPerson = true;
+  // 키보드 걷기는 기본 켜짐(2026-12-26). 예전에 저장된 꺼짐 값은 한 번만 켜짐으로 올린다
+  if (!s.keyboardDefaultOn) { s.keyboardMove = true; s.keyboardDefaultOn = true; }
   if (s.music === undefined) s.music = true;
   if (!Number.isFinite(s.musicVolume)) s.musicVolume = DEFAULT_MUSIC_VOLUME;
   s.musicVolume = Math.max(0, Math.min(100, Math.round(s.musicVolume)));

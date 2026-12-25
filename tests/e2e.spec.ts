@@ -98,13 +98,12 @@ async function togetherFlow(a: Page, b: Page, query: string): Promise<void> {
   await expect(b.locator('.count-num')).toHaveText('2');
 
   // 들어온 알림: 먼저 있던 A에게 B가 들어왔다고 뜬다
-  const nickB = (await me(b)).nickname;
-  await toastSeen(a, `${nickB}님이 들어왔어요`);
+  // (같은 브라우저 탭끼리는 닉네임이 겹쳐 B가 들어온 뒤에 다시 뽑을 수 있어, 알림 속 이름은 옛 이름일 수 있다)
+  await toastSeen(a, '님이 들어왔어요');
 
   // 눈인사: A가 누르면 B에게 알림
   const nickA = (await me(a)).nickname;
-  await a.getByRole('button', { name: /인사하기/ }).click();
-  await a.locator('#greet-sheet [data-greet="nod"]').click();
+  await a.getByRole('button', { name: /눈인사하기/ }).click();
   await toastSeen(b, `${nickA}님이 눈인사했어요`);
   // 화면에 실제 토스트로도 뜬다(한 번은 DOM으로 확인)
   await expect(a.locator('.toast', { hasText: '눈인사를 건넸어요' })).toBeAttached();
@@ -115,6 +114,7 @@ async function togetherFlow(a: Page, b: Page, query: string): Promise<void> {
   await a.waitForFunction((id) => (window as unknown as Debug).__BBOOKS.peers().find((p) => p.id === id)?.state === 'read', meB.id);
 
   // 나가기: B를 닫으면 A의 접속자 수가 1로, 나갔다는 알림
+  const nickB = (await me(b)).nickname;
   await b.close();
   await expect(a.locator('.count-num')).toHaveText('1', { timeout: 30_000 });
   await toastSeen(a, `${nickB}님이 나갔어요`);
@@ -219,7 +219,7 @@ test.describe('접근성·소리·PWA', () => {
     // 시스템 "동작 줄이기"를 켠 상태로 연다
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
     await seedReadingBook(ctx);
-    // 키보드 이동은 설정에서 켜는 기능이라 미리 켜 둔다(첫 안내도 이미 본 것으로)
+    // 키보드 이동은 기본 켜짐. 첫 안내는 이미 본 것으로 해 둔다
     await ctx.addInitScript(() => {
       if (!localStorage.getItem('bbooks.settings')) localStorage.setItem('bbooks.settings', JSON.stringify({ keyboardMove: true, introDismissed: true }));
     });
@@ -261,7 +261,7 @@ test.describe('접근성·소리·PWA', () => {
       expect(info.ring, `${info.name}에 포커스 링이 보인다`).toBe(true);
       stops.push(info.name);
     }
-    for (const want of ['서점에서 나가기', '서점 소리 켜기', '설정 열기', '인사하기 (단축키 1은 눈인사)']) expect(stops).toContain(want);
+    for (const want of ['서점에서 나가기', '서점 소리 켜기', '설정 열기', '눈인사하기 (단축키 1)']) expect(stops).toContain(want);
     await expect(page.locator('.pill-room')).toHaveText('서점 중앙');
     await expect(page.locator('.count-cap')).toHaveText('/20');
 

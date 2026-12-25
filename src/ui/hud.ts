@@ -59,14 +59,14 @@ export class Hud {
       <div class="hud-top hud-right">
         <div class="pill pill-count" role="status" aria-live="polite">${icon('people')}<span class="count-num">1</span><span class="count-cap">/${ROOM_CAPACITY}</span></div>
         <button type="button" class="pill pill-icon" data-act="spaces" aria-label="공간 이동하기" aria-haspopup="dialog">${icon('door')}<span class="pill-text">공간</span></button>
-        <button type="button" class="pill pill-icon" data-act="view" aria-label="시점 바꾸기"></button>
+        <button type="button" class="pill pill-icon" data-act="view" aria-label="시점 전환"></button>
         <button type="button" class="pill pill-icon" data-act="sound" aria-label="서점 소리 켜기" aria-pressed="false">${icon('soundOff')}</button>
         <button type="button" class="pill pill-icon" data-act="settings" aria-label="설정 열기" aria-haspopup="dialog">${icon('gear')}</button>
       </div>
       <div class="hud-status" hidden><span class="dot"></span><span class="status-text">다시 연결하고 있어요</span></div>
       <nav class="hud-actions" aria-label="동작">
         <button type="button" class="action" data-act="sit" aria-label="앉기 (단축키 4)" data-tip="연결 중">${icon('sit')}<span>앉기</span></button>
-        <button type="button" class="action" data-act="nod" aria-label="인사하기 (단축키 1은 눈인사)" aria-haspopup="dialog" data-tip="연결 중">${icon('nod')}<span>인사</span></button>
+        <button type="button" class="action" data-act="nod" aria-label="눈인사하기 (단축키 1)" data-tip="연결 중">${icon('nod')}<span>눈인사</span></button>
         <button type="button" class="action" data-act="drink" aria-label="한 모금 마시기 (단축키 5)" data-tip="연결 중" hidden>${icon('drink')}<span>한 모금</span></button>
         <button type="button" class="action" data-act="book" aria-label="책 펼치기 (단축키 2)" aria-pressed="false" data-tip="연결 중">${icon('book')}<span>책 펼치기</span></button>
         <button type="button" class="action" data-act="focus" aria-label="읽기 모드 (단축키 3)" data-tip="연결 중">${icon('focus')}<span>읽기 모드</span></button>
@@ -104,8 +104,8 @@ export class Hud {
   setView(first: boolean, available = true): void {
     const b = this.root.querySelector<HTMLButtonElement>('[data-act="view"]')!;
     b.hidden = !available;
-    b.innerHTML = `${icon(first ? 'eye' : 'person')}<span class="pill-text">${first ? '내 눈' : '아바타'}</span>`;
-    b.setAttribute('aria-label', first ? '지금은 내 눈으로 보기. 누르면 아바타로 보기' : '지금은 아바타로 보기. 누르면 내 눈으로 보기');
+    b.innerHTML = `${icon(first ? 'eye' : 'person')}<span class="pill-text">시점 전환</span>`;
+    b.setAttribute('aria-label', first ? '시점 전환. 지금은 내 눈으로 보기, 누르면 아바타로 보기' : '시점 전환. 지금은 아바타로 보기, 누르면 내 눈으로 보기');
     b.title = first ? '아바타로 보기로 바꾸기 (V)' : '내 눈으로 보기로 바꾸기 (V)';
   }
 

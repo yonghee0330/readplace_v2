@@ -39,7 +39,7 @@ import { DrinkSheet } from './ui/drinkSheet';
 import { KeeperGuide } from './ui/keeperGuide';
 import { PostitWall } from './ui/postitWall';
 import { DRINK_OPTIONS, brewToast, drinkCooldownMs, drinkSips, drinkWord, isDrinkKind, type DrinkKind } from './net/drink';
-import { GreetSheet, type GreetKind } from './ui/greetSheet';
+import type { GreetKind } from './ui/greetSheet';
 import { FirstPersonHands } from './avatar/fpHands';
 import { ReadingBoard } from './ui/readingBoard';
 import { TableCup, coffeeSpot } from './scene/props/coffee';
@@ -361,7 +361,7 @@ export async function startApp(
       ));
     },
     sit: () => sitDown(),
-    nod: () => openGreet(),
+    nod: () => nod(),
     drink: () => sipDrink(),
     book: () => toggleBook(),
     focus: () => setFocus(!focus.active),
@@ -436,7 +436,7 @@ export async function startApp(
       if (!follow.firstPerson) return;
       settings.viewHintShown = true;
       saveSettings(settings);
-      toasts.show('끌어서 둘러보고, 바닥을 눌러 걸어요', {
+      toasts.show(settings.keyboardMove && matchMedia('(pointer: fine)').matches ? '끌어서 둘러보고, 바닥을 누르거나 방향키·WASD로 걸어요' : '끌어서 둘러보고, 바닥을 눌러 걸어요', {
         duration: 9000,
         kind: 'guide',
         action: { label: '아바타로 보기', onClick: () => setFirstPerson(false, true) },
@@ -638,7 +638,6 @@ export async function startApp(
   let lastDrink = -Infinity;
   let lastDrinkCd = 2500;
   const drinkSheet = new DrinkSheet((kind) => orderDrink(kind));
-  const greetSheet = new GreetSheet((kind) => greet(kind));
   /** 카운터에서 받은 잔(남은 모금) */
   let myCup: { kind: DrinkKind; left: number } | null = null;
   let brewing = false;
@@ -663,14 +662,7 @@ export async function startApp(
     greet('nod');
   }
 
-  function openGreet(): void {
-    if (!connected || focus.active) return;
-    if (performance.now() - lastNod < NOD_COOLDOWN) return;
-    sfx.play('tap');
-    greetSheet.open();
-  }
-
-  /** 조용한 인사: 눈인사·손 인사·책 들어 보이기(글 없이 몸짓만) */
+  /** 조용한 인사(글 없이 몸짓만). 화면에서는 눈인사만 건넨다. 손 인사·책 들어 보이기는 받는 쪽 호환용으로 남긴다 */
   function greet(kind: GreetKind): void {
     if (!connected) return;
     const now = performance.now();

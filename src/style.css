@@ -748,6 +748,10 @@ button.pill:hover { background: rgba(36, 37, 31, 0.72); }
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   pointer-events: none;
 }
+/* 컴퓨터 화면에서는 오른쪽 위에 둔다(2026-12-26). 휴대폰 폭은 가운데 위 그대로 */
+@media (min-width: 641px) {
+  .focus-top { left: auto; right: max(18px, env(safe-area-inset-right)); transform: none; width: min(300px, calc(100vw - 32px)); }
+}
 .focus-together-row {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   font: 500 14px/1 var(--sans);
@@ -1275,6 +1279,10 @@ button.pill:hover { background: rgba(36, 37, 31, 0.72); }
   border-radius: 14px; background: rgba(28, 24, 20, 0.62); color: #f6efe2;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   font: 500 12px/1.4 var(--sans);
+}
+/* 컴퓨터 화면에서는 오른쪽 위(상단 버튼 줄 아래)에 둔다(2026-12-26). 휴대폰 폭은 왼쪽 위 그대로 */
+@media (min-width: 641px) {
+  .reading-board { left: auto; right: max(16px, env(safe-area-inset-right)); }
 }
 .reading-board[hidden] { display: none; }
 .reading-board.is-empty { opacity: 0.7; }
