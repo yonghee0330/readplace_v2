@@ -90,6 +90,8 @@ export class FollowCamera {
   eyeHeight = FP_EYE_STAND;
   /** 1인칭 시선 위아래(아래를 볼수록 +) */
   lookPitch = FP_PITCH_DEFAULT;
+  /** 1인칭 눈인사: 잠깐 고개를 숙이는 만큼(라디안). 앱이 매 프레임 넣는다 */
+  nod = 0;
   /** 1인칭 줌(시야각 배율, 1 = 기본, 작을수록 당겨 봄) */
   private fpZoom = 1;
   private feet = new THREE.Vector3();
@@ -212,9 +214,9 @@ export class FollowCamera {
     this.eye.set(this.feet.x, this.feet.y + f.eye, this.feet.z);
     const h = this.shown.yaw + Math.PI;
     const look = new THREE.Vector3(
-      this.eye.x + Math.sin(h) * Math.cos(f.pitch),
-      this.eye.y - Math.sin(f.pitch),
-      this.eye.z + Math.cos(h) * Math.cos(f.pitch),
+      this.eye.x + Math.sin(h) * Math.cos(f.pitch + this.nod),
+      this.eye.y - Math.sin(f.pitch + this.nod),
+      this.eye.z + Math.cos(h) * Math.cos(f.pitch + this.nod),
     );
     // 세로 화면은 가로 시야가 좁아 시야각을 넓힌다
     const base = this.cam.aspect < 0.8 ? 84 : 64;

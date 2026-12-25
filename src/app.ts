@@ -38,8 +38,9 @@ import { CinemaWatch } from './ui/cinemaWatch';
 import { DrinkSheet } from './ui/drinkSheet';
 import { KeeperGuide } from './ui/keeperGuide';
 import { PostitWall } from './ui/postitWall';
-import { brewToast, drinkCooldownMs, drinkSips, drinkWord, isDrinkKind, type DrinkKind } from './net/drink';
+import { DRINK_OPTIONS, brewToast, drinkCooldownMs, drinkSips, drinkWord, isDrinkKind, type DrinkKind } from './net/drink';
 import { GreetSheet, type GreetKind } from './ui/greetSheet';
+import { FirstPersonHands } from './avatar/fpHands';
 import { ReadingBoard } from './ui/readingBoard';
 import { TableCup, coffeeSpot } from './scene/props/coffee';
 import { buildKeeperCart } from './scene/props/keeperCart';
@@ -125,6 +126,9 @@ export async function startApp(
     me.isManager = true;
     me.accent = MANAGER_COLOR;
   }
+  // 1인칭에서 보이는 내 손·책·잔(카메라에 붙여 그린다)
+  scene.add(camera);
+  const fpHands = new FirstPersonHands(camera, meLook.color);
   const npcs = spawnNpcs(crowd, rng);
   const keeperCart = buildKeeperCart();
   scene.add(keeperCart);
@@ -184,8 +188,11 @@ export async function startApp(
     settings.firstPerson = on;
     saveSettings(settings);
     follow.firstPerson = on;
-    if (announce) toasts.show(on ? '1인칭 시점 — 끌어서 둘러보세요' : '멀리서 보는 시점');
+    onViewChanged?.();
+    if (announce) toasts.show(on ? '내 눈으로 보기 — 끌어서 둘러보세요' : '아바타로 보기');
   }
+  /** 시점이 바뀌면 상단 버튼·설정 창 표시를 맞춘다(UI가 만들어진 뒤 채운다) */
+  let onViewChanged: (() => void) | null = null;
   if (fixedCam) applyPreset(camera, fixedCam);
 
   // ---------- UI ----------
@@ -358,8 +365,13 @@ export async function startApp(
     drink: () => sipDrink(),
     book: () => toggleBook(),
     focus: () => setFocus(!focus.active),
+    view: () => {
+      sfx.play('tap');
+      setFirstPerson(!follow.firstPerson, true);
+    },
   });
   hud.setSound(settings.sound);
+  hud.setView(follow.firstPerson, !params.cam);
   wired = true;
 
   const applyWeather = () => {
@@ -390,6 +402,7 @@ export async function startApp(
       if (isManager) return;
       sessionNick = p.nickname;
       me.avatar.setLook(p);
+      fpHands.setOutfit(p.color);
       me.nickname = p.nickname;
       me.accent = p.color;
       pushState(true);
@@ -412,6 +425,11 @@ export async function startApp(
     },
   }, autoLevel, { manager: isManager });
 
+  onViewChanged = () => {
+    hud.setView(follow.firstPerson, !params.cam);
+    settingsSheet.sync();
+  };
+
   // 1인칭 조작 안내(처음 한 번)
   if (follow.firstPerson && !settings.viewHintShown && !params.autoread) {
     window.setTimeout(() => {
@@ -421,7 +439,7 @@ export async function startApp(
       toasts.show('끌어서 둘러보고, 바닥을 눌러 걸어요', {
         duration: 9000,
         kind: 'guide',
-        action: { label: '멀리서 보기', onClick: () => { setFirstPerson(false, true); settingsSheet.sync(); } },
+        action: { label: '아바타로 보기', onClick: () => setFirstPerson(false, true) },
       });
     }, 9000);
   }
@@ -721,6 +739,7 @@ export async function startApp(
     lastDrink = now;
     lastDrinkCd = cd;
     me.avatar.anim.sip(kind);
+    fpHands.setDrink(DRINK_OPTIONS.find((d) => d.id === kind)?.color ?? '#9ec9e0');
     sfx.play('sip');
     presence.sendAction({ type: 'drink', drink: kind, from: myId, nickname: sessionNick, t: Date.now() });
     myCup.left -= 1;
@@ -1371,7 +1390,6 @@ export async function startApp(
     else if (e.key === '5') sipDrink();
     else if (e.key === 'v' || e.key === 'V' || e.key === 'ㅍ') {
       setFirstPerson(!follow.firstPerson, true);
-      settingsSheet.sync();
     }
   });
 
@@ -1494,11 +1512,14 @@ export async function startApp(
         } else follow.lookPitch = 0.1;
       }
       wasSeated = seated;
+      follow.nod = me.avatar.anim.view.bow * 0.3;
       follow.follow(me.root.position);
       follow.update(dt);
     }
     // 1인칭에서는 내 아바타를 그리지 않는다(읽기 모드 구도·확인용 카메라일 때는 보인다)
-    if (!catCam) me.root.visible = !(follow.firstPerson && !fixedCam && !lookCam && !meCam && follow.focusAmount < 0.04);
+    const eyeView = follow.firstPerson && !fixedCam && !lookCam && !meCam && !catCam && follow.focusAmount < 0.04;
+    if (!catCam) me.root.visible = !eyeView;
+    fpHands.update(me.avatar.anim.view, eyeView, t);
     crowd.update(dt, t, camera);
     updateKeeperFacing(npcs, t, dt);
     keeperCart.visible = currentSpaceId() === 'hub' && !!findKeeper(npcs)?.actor.root.visible;
@@ -1630,6 +1651,7 @@ export async function startApp(
     walkTo: (x: number, z: number) => movement.walkTo({ x, z }),
     keeper: () => { const k = findKeeper(npcs); return k ? { phase: k.patrolPhase ?? 'read', x: k.actor.root.position.x, z: k.actor.root.position.z, held: !!k.cartHeld, tidy: k.tidyUntil !== undefined, cart: [round(keeperCart.position.x), round(keeperCart.position.z)] } : null; },
     greet: (k: GreetKind) => greet(k),
+    openBook: () => { applyBook(bookForAuto(), false); movement.setReading(true); pushState(true); },
     counter: () => goCounter(),
     order: (k: DrinkKind) => orderDrink(k),
     cup: () => (myCup ? { ...myCup, onTable: tableCup.group.visible, spot: cupSpot } : null),

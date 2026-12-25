@@ -9,6 +9,8 @@ const ICON = {
   soundOn: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
+  eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  person: '<circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.7-4.2 3.5-6.6 7-6.6s6.3 2.4 7 6.6"/>',
   door: '<path d="M6 4.5h9.5A1.5 1.5 0 0117 6v14H6z"/><path d="M6 20.5H4.5V4.8A1.3 1.3 0 015.8 3.5H6"/><circle cx="14.2" cy="12" r="0.9"/>',
   sit: '<path d="M5 20v-7.5A2.5 2.5 0 017.5 10H16"/><path d="M7 20h12"/><path d="M16 10V7.5A2.5 2.5 0 0118.5 5H20"/><path d="M5 14.5h11.5A2.5 2.5 0 0120 17"/>',
   nod: '<circle cx="12" cy="8.5" r="4"/><path d="M5.5 20c.8-3.6 3.4-5.6 6.5-5.6s5.7 2 6.5 5.6"/><path d="M9.6 8.6c.7.6 1.6.6 2.4 0M12.6 8.6c.7.6 1.6.6 2.4 0" />',
@@ -24,6 +26,8 @@ export interface HudHandlers {
   exit(): void;
   sound(): void;
   settings(): void;
+  /** 시점 바꾸기(내 눈으로 ↔ 아바타로) */
+  view(): void;
   /** 공간 이동 메뉴 */
   spaces(): void;
   sit(): void;
@@ -55,6 +59,7 @@ export class Hud {
       <div class="hud-top hud-right">
         <div class="pill pill-count" role="status" aria-live="polite">${icon('people')}<span class="count-num">1</span><span class="count-cap">/${ROOM_CAPACITY}</span></div>
         <button type="button" class="pill pill-icon" data-act="spaces" aria-label="공간 이동하기" aria-haspopup="dialog">${icon('door')}<span class="pill-text">공간</span></button>
+        <button type="button" class="pill pill-icon" data-act="view" aria-label="시점 바꾸기"></button>
         <button type="button" class="pill pill-icon" data-act="sound" aria-label="서점 소리 켜기" aria-pressed="false">${icon('soundOff')}</button>
         <button type="button" class="pill pill-icon" data-act="settings" aria-label="설정 열기" aria-haspopup="dialog">${icon('gear')}</button>
       </div>
@@ -80,6 +85,8 @@ export class Hud {
     q('[data-act="spaces"]').addEventListener('click', () => h.spaces());
     this.soundBtn.addEventListener('click', () => h.sound());
     q('[data-act="settings"]').addEventListener('click', () => h.settings());
+    q('[data-act="view"]').addEventListener('click', () => h.view());
+    this.setView(true);
     const guard = (fn: () => void) => (e: Event) => {
       if ((e.currentTarget as HTMLElement).getAttribute('aria-disabled') === 'true') return;
       fn();
@@ -91,6 +98,15 @@ export class Hud {
     q('[data-act="focus"]').addEventListener('click', guard(h.focus));
     this.setCount(1);
     this.setConnected(false);
+  }
+
+  /** 시점 버튼: 지금 보는 방식을 보여 주고, 누르면 다른 쪽으로 바꾼다 */
+  setView(first: boolean, available = true): void {
+    const b = this.root.querySelector<HTMLButtonElement>('[data-act="view"]')!;
+    b.hidden = !available;
+    b.innerHTML = `${icon(first ? 'eye' : 'person')}<span class="pill-text">${first ? '내 눈' : '아바타'}</span>`;
+    b.setAttribute('aria-label', first ? '지금은 내 눈으로 보기. 누르면 아바타로 보기' : '지금은 아바타로 보기. 누르면 내 눈으로 보기');
+    b.title = first ? '아바타로 보기로 바꾸기 (V)' : '내 눈으로 보기로 바꾸기 (V)';
   }
 
   private cap = ROOM_CAPACITY;

@@ -246,7 +246,7 @@ test.describe('접근성·소리·PWA', () => {
 
     // Tab 순회: 모든 정지점이 이름(aria-label 또는 글자)을 갖고, 포커스 링이 보인다
     const stops: string[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       await page.keyboard.press('Tab');
       const info = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;

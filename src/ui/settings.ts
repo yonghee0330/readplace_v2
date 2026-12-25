@@ -38,6 +38,14 @@ export class SettingsSheet {
     const b = this.sheet.body;
     b.innerHTML = `
       <fieldset class="field">
+        <legend>시점</legend>
+        <div class="seg" role="radiogroup" aria-label="시점">
+          <button type="button" role="radio" data-view="first" aria-checked="false">내 눈으로 보기</button>
+          <button type="button" role="radio" data-view="third" aria-checked="false">아바타로 보기</button>
+        </div>
+        <p class="field-note">내 눈으로 보기는 손님 눈높이에서, 아바타로 보기는 내 아바타를 뒤에서 따라가며 봐요. 화면 위 시점 버튼이나 V 키로도 바꿀 수 있어요.</p>
+      </fieldset>
+      <fieldset class="field">
         <legend>그래픽 품질</legend>
         <div class="seg" role="radiogroup" aria-label="그래픽 품질">
           ${(['auto', 'low', 'medium', 'high'] as const).map((k) => `<button type="button" role="radio" data-q="${k}" aria-checked="false">${QUALITY_LABEL[k]}${k === 'auto' ? `<small>(${QUALITY_LABEL[autoLevel]})</small>` : ''}</button>`).join('')}
@@ -78,8 +86,6 @@ export class SettingsSheet {
         </div>
         <p class="field-note">상단 소리 버튼을 켠 뒤에 재생돼요.</p>
       </fieldset>
-      <label class="field field-row toggle"><span>1인칭 시점 (손님 눈높이로 보기)</span><input type="checkbox" data-set="firstPerson" /></label>
-      <p class="field-note">끄면 멀리서 내 아바타를 보는 시점이에요. V 키로도 바꿀 수 있어요.</p>
       <label class="field field-row toggle"><span>모션 줄이기</span><input type="checkbox" data-set="reducedMotion" /></label>
       <label class="field field-row toggle"><span>NPC 독자 표시</span><input type="checkbox" data-set="npc" /></label>
       <label class="field field-row toggle"><span>키보드로 걷기 (WASD·방향키)</span><input type="checkbox" data-set="keyboardMove" /></label>
@@ -92,6 +98,14 @@ export class SettingsSheet {
         saveSettings(this.settings);
         this.render();
         this.h.quality(this.settings.quality);
+      }),
+    );
+    b.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        this.settings.firstPerson = btn.dataset.view === 'first';
+        saveSettings(this.settings);
+        this.render();
+        this.h.firstPerson(this.settings.firstPerson);
       }),
     );
     b.querySelector('[data-act="reroll"]')?.addEventListener('click', () => {
@@ -129,13 +143,12 @@ export class SettingsSheet {
     });
     b.querySelectorAll<HTMLInputElement>('[data-set]').forEach((input) =>
       input.addEventListener('change', () => {
-        const key = input.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music' | 'firstPerson';
+        const key = input.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music';
         this.settings[key] = input.checked as never;
         saveSettings(this.settings);
         if (key === 'music') this.h.music(input.checked);
         else if (key === 'reducedMotion') this.h.reducedMotion(input.checked);
         else if (key === 'npc') this.h.npc(input.checked);
-        else if (key === 'firstPerson') this.h.firstPerson(input.checked);
         else this.h.keyboardMove(input.checked);
       }),
     );
@@ -167,6 +180,7 @@ export class SettingsSheet {
   private render(): void {
     const b = this.sheet.body;
     b.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.q === this.settings.quality)));
+    b.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => btn.setAttribute('aria-checked', String((btn.dataset.view === 'first') === this.settings.firstPerson)));
     b.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.color === this.profile.color)));
     b.querySelectorAll<HTMLButtonElement>('[data-hair]').forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.hair === this.profile.hair)));
     const nick = b.querySelector('.nick');
@@ -174,7 +188,7 @@ export class SettingsSheet {
     const blurb = b.querySelector('[data-nick-blurb]');
     if (blurb) blurb.textContent = this.manager ? '써든리 매니저(대표) 전용 아바타예요.' : characterBlurb(this.profile.nickname);
     b.querySelectorAll<HTMLInputElement>('[data-set]').forEach((i) => {
-      const key = i.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music' | 'firstPerson';
+      const key = i.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music';
       i.checked = Boolean(this.settings[key]);
     });
     const vol = b.querySelector<HTMLInputElement>('[data-vol]');

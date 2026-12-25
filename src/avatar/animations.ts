@@ -131,6 +131,8 @@ export class AvatarAnimator {
   private pageT = -1;
   private nextPage = 4 + Math.random() * 4;
   private time = 0;
+  /** 1인칭 화면(내 손·책·잔)이 따라 그릴 수 있게 지금 동작의 세기를 내보낸다(0~1) */
+  readonly view = { read: 0, show: 0, wave: 0, waveT: 0, bow: 0, cup: 0, mouth: 0, tip: 0 };
 
   constructor(private a: Avatar) {}
 
@@ -439,5 +441,15 @@ export class AvatarAnimator {
     // 들어 보일 때는 책을 세워 표지가 앞을 보게 한다
     a.book.position.set(0, 0.2 + 0.14 * showK, 0.2 + 0.05 * showK);
     a.book.rotation.x = -0.55 - 0.9 * showK;
+
+    const v = this.view;
+    v.read = this.readW;
+    v.show = showK;
+    v.wave = this.waveT >= 0 ? Math.pow(Math.sin(Math.min(1, this.waveT / 1.7) * Math.PI), 0.55) : 0;
+    v.waveT = Math.max(0, this.waveT);
+    v.bow = this.bowT >= 0 ? Math.sin(Math.min(1, this.bowT / 0.8) * Math.PI) : 0;
+    v.cup = this.sipT >= 0 ? Math.max(present, 0.001) : 0;
+    v.mouth = drinkMouth;
+    v.tip = drinkTip;
   }
 }

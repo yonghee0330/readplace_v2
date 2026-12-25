@@ -533,6 +533,11 @@ button.pill:hover { background: rgba(36, 37, 31, 0.72); }
 @media (max-width: 640px) {
   .hud-right .pill-text { display: none; }
 }
+/* 좁은 화면: 시점 버튼은 윗줄에 다 들어가지 않아 오른쪽 아랫줄로 내리고 글자도 보여 준다 */
+@media (max-width: 640px) {
+  .hud-right [data-act='view'] { position: absolute; top: calc(100% + 8px); right: 0; white-space: nowrap; }
+  .hud-right [data-act='view'] .pill-text { display: inline; }
+}
 .field { border: 0; margin: 0 0 18px; padding: 0; }
 .field legend, .field-label { font-size: 13px; color: #7a6a55; margin-bottom: 8px; padding: 0; }
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
