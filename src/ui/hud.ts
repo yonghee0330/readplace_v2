@@ -1,5 +1,5 @@
 // HUD: 상단 좌측(나가기·서점 이름), 상단 우측(접속자 수·소리·설정),
-// 하단 액션(앉기·눈인사·책 펼치기·읽기 모드), 연결 상태 필.
+// 하단 액션(앉기·인사·책 펼치기·읽기 모드, 잔이 있으면 한 모금), 연결 상태 필.
 // 모든 버튼에 aria-label, 하단 액션은 연결 전 비활성 + "연결 중" 툴팁.
 import { ROOM_CAPACITY, roomLabel } from '../core/params';
 
@@ -61,8 +61,8 @@ export class Hud {
       <div class="hud-status" hidden><span class="dot"></span><span class="status-text">다시 연결하고 있어요</span></div>
       <nav class="hud-actions" aria-label="동작">
         <button type="button" class="action" data-act="sit" aria-label="앉기 (단축키 4)" data-tip="연결 중">${icon('sit')}<span>앉기</span></button>
-        <button type="button" class="action" data-act="nod" aria-label="눈인사 (단축키 1)" data-tip="연결 중">${icon('nod')}<span>눈인사</span></button>
-        <button type="button" class="action" data-act="drink" aria-label="음료 마시기 (단축키 5)" data-tip="연결 중">${icon('drink')}<span>음료</span></button>
+        <button type="button" class="action" data-act="nod" aria-label="인사하기 (단축키 1은 눈인사)" aria-haspopup="dialog" data-tip="연결 중">${icon('nod')}<span>인사</span></button>
+        <button type="button" class="action" data-act="drink" aria-label="한 모금 마시기 (단축키 5)" data-tip="연결 중" hidden>${icon('drink')}<span>한 모금</span></button>
         <button type="button" class="action" data-act="book" aria-label="책 펼치기 (단축키 2)" aria-pressed="false" data-tip="연결 중">${icon('book')}<span>책 펼치기</span></button>
         <button type="button" class="action" data-act="focus" aria-label="읽기 모드 (단축키 3)" data-tip="연결 중">${icon('focus')}<span>읽기 모드</span></button>
       </nav>`;
@@ -154,6 +154,16 @@ export class Hud {
     this.root.classList.toggle('is-hidden', hidden);
     // 숨긴 동안에는 Tab으로도 닿지 않게 한다
     this.root.inert = hidden;
+  }
+
+  /** 카운터에서 받은 잔이 있을 때만 '한 모금' 버튼을 보여 준다. left는 남은 모금 수 */
+  setCup(word: string | null, left = 0): void {
+    const b = this.root.querySelector<HTMLButtonElement>('[data-act="drink"]')!;
+    b.hidden = !word;
+    if (word) {
+      b.querySelector('span')!.textContent = `한 모금 ${left}`;
+      b.setAttribute('aria-label', `${word} 한 모금 마시기, ${left}모금 남음 (단축키 5)`);
+    }
   }
 
   cooldown(act: 'nod' | 'drink', ms: number): void {

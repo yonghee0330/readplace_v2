@@ -54,13 +54,13 @@ export function buildSteelTables(bucket: MergeBucket, rng: Rng, books: BookColle
       for (const sz of [-1, 1]) bucket.add('iron', bevelBox(w - 0.1, tube * 0.8, tube * 0.8, 0.003, 1), at(trs(0, y, sz * (d / 2 - 0.05))));
       for (const sx of [-1, 1]) bucket.add('iron', bevelBox(tube * 0.8, tube * 0.8, d - 0.1, 0.003, 1), at(trs(sx * (w / 2 - 0.05), y, 0)));
     }
-    // 상판 위: 뒤쪽은 받침에 세운 책, 앞쪽은 눕혀 쌓은 책
-    const nStand = Math.max(3, Math.floor(w / 0.34));
+    // 상판 위: 뒤쪽은 받침에 세운 책, 앞쪽은 눕혀 쌓은 책(진열 사진 매대는 photoCuration이 따로 올린다)
+    const nStand = isl.shelf ? 0 : Math.max(3, Math.floor(w / 0.34));
     for (let i = 0; i < nStand; i++) {
       const bx = -w / 2 + 0.2 + (i * (w - 0.4)) / (nStand - 1);
       displayBook(at(trs(bx, h, -d * 0.22, 0, r.range(-0.12, 0.12))), r, books, bucket);
     }
-    const nFlat = Math.max(4, Math.floor(w / 0.28));
+    const nFlat = isl.shelf ? 0 : Math.max(4, Math.floor(w / 0.28));
     for (let i = 0; i < nFlat; i++) {
       const bx = -w / 2 + 0.16 + (i * (w - 0.32)) / (nFlat - 1);
       stackBooks(at(trs(bx - 0.1, h, d * 0.2, 0, Math.PI / 2 + r.range(-0.1, 0.1))), r, books, r.int(1, 4));

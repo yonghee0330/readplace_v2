@@ -88,7 +88,8 @@ async function togetherFlow(a: Page, b: Page, query: string): Promise<void> {
 
   // 눈인사: A가 누르면 B에게 알림
   const nickA = (await me(a)).nickname;
-  await a.getByRole('button', { name: /눈인사/ }).click();
+  await a.getByRole('button', { name: /인사하기/ }).click();
+  await a.locator('#greet-sheet [data-greet="nod"]').click();
   await toastSeen(b, `${nickA}님이 눈인사했어요`);
   // 화면에 실제 토스트로도 뜬다(한 번은 DOM으로 확인)
   await expect(a.locator('.toast', { hasText: '눈인사를 건넸어요' })).toBeAttached();
@@ -240,7 +241,7 @@ test.describe('접근성·소리·PWA', () => {
       expect(info.ring, `${info.name}에 포커스 링이 보인다`).toBe(true);
       stops.push(info.name);
     }
-    for (const want of ['서점에서 나가기', '서점 소리 켜기', '설정 열기', '눈인사 (단축키 1)']) expect(stops).toContain(want);
+    for (const want of ['서점에서 나가기', '서점 소리 켜기', '설정 열기', '인사하기 (단축키 1은 눈인사)']) expect(stops).toContain(want);
     await expect(page.locator('.pill-room')).toHaveText('서점 중앙');
     await expect(page.locator('.count-cap')).toHaveText('/20');
 

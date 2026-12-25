@@ -190,7 +190,7 @@ export class WsPresence extends PeerTracker implements Presence {
       this.upsert(m.state);
     } else if (
       m.type === 'action'
-      && (m.action?.type === 'nod' || m.action?.type === 'drink')
+      && (m.action?.type === 'nod' || m.action?.type === 'wave' || m.action?.type === 'show' || m.action?.type === 'drink')
       && typeof m.action.from === 'string'
     ) {
       if (m.action.from !== this.selfId) this.emitAction({ ...m.action, nickname: String(m.action.nickname).slice(0, 40) });

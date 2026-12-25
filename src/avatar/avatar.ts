@@ -433,29 +433,56 @@ function legGeometry(): THREE.BufferGeometry {
   return paint(g, (y) => (y < -0.15 ? SHOE : PANTS));
 }
 
-/** 손에 드는 잔(도자기 + 음료 수면). liquid는 정점 색으로. */
-function cupGeometry(liquid: THREE.Color): THREE.BufferGeometry {
-  const ceramic = new THREE.Color('#f2ebe0');
+/**
+ * 빈티지 찻잔(도자기 + 음료 수면). 입술이 벌어진 잔, 코발트 띠, 금테, 귀 모양 손잡이.
+ * saucer를 켜면 금테 받침이 붙는다(탁자에 놓인 잔). 색은 정점 색.
+ */
+export function vintageCupGeometry(liquid: THREE.Color, saucer = false): THREE.BufferGeometry {
+  const ceramic = new THREE.Color('#f4ecdc');
+  const band = new THREE.Color('#2f4f8f');
+  const gold = new THREE.Color('#c9a24a');
   const parts: THREE.BufferGeometry[] = [];
-  const body = new THREE.CylinderGeometry(0.028, 0.024, 0.055, 14, 1, true);
-  body.translate(0, 0.028, 0);
-  parts.push(paint(body, ceramic));
-  const bottom = new THREE.CircleGeometry(0.024, 14);
-  bottom.rotateX(-Math.PI / 2);
+  // 옆선: 좁은 굽 → 둥근 배 → 벌어진 입술
+  const prof = [
+    [0.014, 0], [0.016, 0.004], [0.0165, 0.007], [0.024, 0.016], [0.0285, 0.03], [0.03, 0.042], [0.033, 0.052],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.LatheGeometry(prof, 20);
+  parts.push(paint(body, (y) => (y > 0.0495 ? gold : y > 0.034 && y < 0.044 ? band : y < 0.0045 ? gold : ceramic)));
+  const bottom = new THREE.CircleGeometry(0.0145, 16);
+  bottom.rotateX(Math.PI / 2);
   parts.push(paint(bottom, ceramic));
-  const rim = new THREE.TorusGeometry(0.028, 0.0035, 8, 18);
+  const inner = new THREE.CircleGeometry(0.0295, 20);
+  inner.rotateX(-Math.PI / 2);
+  inner.translate(0, 0.045, 0);
+  parts.push(paint(inner, liquid));
+  const rim = new THREE.TorusGeometry(0.033, 0.0016, 6, 24);
   rim.rotateX(Math.PI / 2);
-  rim.translate(0, 0.055, 0);
-  parts.push(paint(rim, ceramic));
-  const drink = new THREE.CircleGeometry(0.025, 14);
-  drink.rotateX(-Math.PI / 2);
-  drink.translate(0, 0.05, 0);
-  parts.push(paint(drink, liquid));
-  const handle = new THREE.TorusGeometry(0.016, 0.004, 8, 14, Math.PI);
-  handle.rotateY(Math.PI / 2);
-  handle.translate(0.03, 0.03, 0);
+  rim.translate(0, 0.052, 0);
+  parts.push(paint(rim, gold));
+  // 귀 모양 손잡이(위가 큰 고리)
+  const handle = new THREE.TorusGeometry(0.0135, 0.0032, 8, 16, Math.PI * 1.15);
+  handle.rotateZ(-Math.PI * 0.575);
+  handle.translate(0.031, 0.03, 0);
   parts.push(paint(handle, ceramic));
+  if (saucer) {
+    const sp = [[0, -0.004], [0.02, -0.004], [0.034, -0.002], [0.05, 0.004], [0.052, 0.0045], [0.05, 0.0065], [0.03, 0.0005], [0, 0.0005]]
+      .map(([x, y]) => new THREE.Vector2(x, y));
+    const dish = new THREE.LatheGeometry(sp, 24);
+    parts.push(paint(dish, ceramic));
+    const edge = new THREE.TorusGeometry(0.0515, 0.0014, 6, 28);
+    edge.rotateX(Math.PI / 2);
+    edge.translate(0, 0.0055, 0);
+    parts.push(paint(edge, gold));
+    const ring = new THREE.TorusGeometry(0.036, 0.0012, 6, 24);
+    ring.rotateX(Math.PI / 2);
+    ring.translate(0, 0.0012, 0);
+    parts.push(paint(ring, band));
+  }
   return merge(parts);
+}
+
+function cupGeometry(liquid: THREE.Color): THREE.BufferGeometry {
+  return vintageCupGeometry(liquid);
 }
 
 export const CAN_STYLE_COUNT = 7;

@@ -72,7 +72,7 @@ export interface SpaceLayout {
   openings: Opening[];
   shelves: (Placement & { w: number; wing: 'A' | 'B' | 'C' | 'mid' })[];
   /** 매대. style 'steel'은 검은 철제 다리 + 원목 상판(실제 매장 가운데 매대). label이 있으면 주제 팻말을 세운다 */
-  islands: (Placement & { w: number; d: number; h: number; kind: 'flat' | 'stand'; style?: 'steel'; label?: string; sub?: string })[];
+  islands: (Placement & { w: number; d: number; h: number; kind: 'flat' | 'stand'; style?: 'steel'; label?: string; sub?: string; /** 진열 사진대로 꾸민 큐레이션 매대(seasonShelves의 id) */ shelf?: string })[];
   /** 사다리꼴 원목 진열대(표지가 보이게 기대 둔 책). 앞(+로컬 z)이 손님 쪽 */
   racks: Placement[];
   /** 흰 철망 책 수레 */
@@ -255,9 +255,9 @@ function makeHub(): SpaceLayout {
     ],
     // 이달의 큐레이션 매대(주제는 비북스 홈페이지 "이달의 큐레이션" 기준)
     islands: [
-      { x: 1.9, z: 1.9, ry: -0.2, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', label: '크리스마스', sub: '곁에 있는 사람이 선물이에요' },
+      { x: 1.9, z: 1.9, ry: -0.2, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', shelf: 'christmas' },
       { x: 0.9, z: -1.4, ry: 0.08, w: 1.6, d: 0.8, h: 0.8, kind: 'flat', label: '새해', sub: '새 달력 옆에 둘 책' },
-      { x: -1.6, z: -0.6, ry: -0.15, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', label: '한 해 마무리', sub: '올해를 접으며 읽는 책' },
+      { x: -1.6, z: -0.6, ry: -0.15, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', shelf: 'yearend' },
       { x: -4.75, z: 2.6, ry: 0.1, w: 1.5, d: 0.8, h: 0.8, kind: 'flat', label: '새로 들어온 책', sub: '이번 주 서가에 꽂힌 책' },
     ],
     racks: [

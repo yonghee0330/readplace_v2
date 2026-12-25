@@ -20,10 +20,12 @@ import { buildLamps } from './props/lamps';
 import { buildPlant } from './props/plants';
 import { buildEventBoard, type EventBoardProp } from './props/eventBoard';
 import { buildMoimPoster, type MoimPosterProp } from './props/moimPoster';
+import { buildPhotoCurations } from './props/photoCuration';
 import { buildCurationBooks, buildCurationFrame, type CurationProp } from './props/curationTable';
 import { buildSnowman, type SnowmanProp } from './props/snowman';
 import { buildBanner, buildCrate, buildCubby, buildDeck } from './props/realStore';
 import { buildCounterSign } from './props/counterSign';
+import { buildCoffeeStation } from './props/coffee';
 import { buildCarts, buildDisplaySigns, buildRacks, buildSteelTables, buildTableBench } from './props/displays';
 import { buildPortalGlow, buildPortals, type PortalGlow } from './props/portals';
 import { buildCeiling, buildFloor, buildWalls } from './props/room';
@@ -140,12 +142,19 @@ function buildOneSpace(
   if (poster) group.add(poster.group);
   const curation = id === 'hub' ? buildCurationBooks() : null;
   if (curation) group.add(curation.group);
+  const photo = id === 'hub' ? buildPhotoCurations() : null;
+  if (photo) {
+    group.add(photo.group);
+    curation?.hits.push(...photo.hits);
+  }
   const snowman = id === 'hub' ? buildSnowman(rng) : null;
   if (snowman) group.add(snowman.group);
   const banner = id === 'hub' ? buildBanner() : null;
   if (banner) group.add(banner);
   const counterSign = id === 'hub' ? buildCounterSign() : null;
   if (counterSign) group.add(counterSign);
+  const coffee = id === 'hub' ? buildCoffeeStation() : null;
+  if (coffee) group.add(coffee);
   const signs = id === 'hub' ? buildDisplaySigns() : null;
   if (signs) group.add(signs);
   const floor = group.getObjectByName('merged:floor')!;

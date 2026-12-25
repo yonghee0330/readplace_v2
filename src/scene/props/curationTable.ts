@@ -8,7 +8,7 @@ import { AWARD_SHELF, curationBannerUrl, curationCoverUrl } from '../../curation
 import { MergeBucket, bevelBox, projectUV, trs } from '../geom';
 import { CURATION, ROOM, isPresent } from '../layout';
 
-export interface CurationHit { mesh: THREE.Mesh; index: number }
+export interface CurationHit { mesh: THREE.Mesh; /** 매대 id(award·christmas·yearend) */ shelf: string; index: number }
 export interface CurationProp { group: THREE.Group; hits: CurationHit[] }
 
 /** 뒷단 권수(앞쪽 절반, 올림). 나머지는 앞단 */
@@ -153,7 +153,7 @@ export function buildCurationBooks(): CurationProp | null {
     book.position.set(s.x, s.y, s.z + 0.003);
     book.rotation.set(-s.lean, ((idx * 37) % 7 - 3) * 0.01, 0);
     group.add(book);
-    hits.push({ mesh: cover, index: idx }, { mesh: block, index: idx });
+    hits.push({ mesh: cover, shelf: 'award', index: idx }, { mesh: block, shelf: 'award', index: idx });
   });
 
   // 안내판(운영자 제공 이미지)
@@ -164,7 +164,7 @@ export function buildCurationBooks(): CurationProp | null {
   banner.position.set(0, bannerCenterY(topY), -d / 2 + 0.05 + 0.032);
   banner.name = 'curation-banner';
   group.add(banner);
-  hits.push({ mesh: banner, index: 0 });
+  hits.push({ mesh: banner, shelf: 'award', index: 0 });
 
   return { group, hits };
 }

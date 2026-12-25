@@ -20,6 +20,8 @@ const VIEWS: Record<string, Cam> = {
   counter: [0.6, 1.8, 1.4, -2.8, 1.0, 4.6],
   back: [5.8, 2.2, -3.6, -2, 0.8, 3],
   islands: [0.2, 2.3, 4.2, 0.2, 0.7, 0.4],
+  xmas: [2.25, 1.65, 3.3, 1.9, 0.95, 1.9],
+  yearend: [-1.35, 1.65, 0.85, -1.6, 0.95, -0.6],
 };
 
 const browser = await chromium.launch();

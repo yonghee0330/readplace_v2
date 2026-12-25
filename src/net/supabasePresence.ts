@@ -105,7 +105,7 @@ export class SupabasePresence extends PeerTracker implements Presence {
       if (
         a
         && typeof a.from === 'string'
-        && (a.type === 'nod' || a.type === 'drink')
+        && (a.type === 'nod' || a.type === 'wave' || a.type === 'show' || a.type === 'drink')
         && a.from !== this.selfId
       ) {
         this.touch(a.from);

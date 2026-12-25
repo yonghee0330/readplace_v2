@@ -163,7 +163,7 @@ export class LocalPresence extends PeerTracker implements Presence {
       m.type === 'action'
       && m.action
       && typeof m.action.from === 'string'
-      && (m.action.type === 'nod' || m.action.type === 'drink')
+      && (m.action.type === 'nod' || m.action.type === 'wave' || m.action.type === 'show' || m.action.type === 'drink')
     ) {
       if (m.action.from !== this.selfId) {
         this.touch(m.action.from);

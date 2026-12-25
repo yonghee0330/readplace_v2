@@ -493,6 +493,8 @@ export class PostitStore {
 }
 
 function rowToNote(row: Record<string, unknown>): PostitNote | null {
+  // 큐레이션 책의 '독자 한 마디'(net/bookNote.ts)는 같은 표를 쓰되 board_day가 book:으로 시작한다. 포스트잇 벽에는 올리지 않는다
+  if (typeof row.board_day === 'string' && row.board_day.startsWith('book:')) return null;
   const createdAt = row.created_at ? Date.parse(String(row.created_at)) : Date.now();
   return clampNote({
     id: String(row.id ?? ''),

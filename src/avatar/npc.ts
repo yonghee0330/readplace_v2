@@ -2,6 +2,7 @@
 // 접속자 수·알림에서 빠진다. 머리 위 책 배지를 누르면 표지·소개를 볼 수 있다.
 // 서점지기는 카운터에서 책을 읽다 손님이 앉으면 책을 내려놓고 응대한다.
 // 한 시간에 한 번 1분간 서가를 돌며 챙긴 뒤 돌아온다.
+import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { HAIR_STYLES, OUTFIT_COLORS } from '../core/storage';
 import { randomNickname } from '../net/nickname';
@@ -33,8 +34,13 @@ export interface NpcSpot {
 export const COUNTER_FRONT_SEAT = 'counter-1';
 
 /** 기본: 1시간마다 1분 순회. debug면 더 짧게. */
-export const KEEPER_PATROL_INTERVAL = 3600;
-export const KEEPER_PATROL_DURATION = 60;
+/** 자리에서 책 읽는 시간(초)과 서가를 도는 시간(초) */
+export const KEEPER_PATROL_INTERVAL = 210;
+export const KEEPER_PATROL_DURATION = 85;
+/** 수레를 세워 두는 자리(카운터 오른쪽, 앞벽 가까이) */
+const CART_PARK = { x: -1.05, z: 4.72, ry: Math.PI / 2 };
+const CART_AHEAD = 0.5;
+const TIDY_SEC = 3.4;
 const KEEPER_WALK = 0.9;
 const STAND_DUR = 0.5;
 const SIT_DUR = 0.55;
@@ -101,6 +107,11 @@ export interface NpcReader {
   keeperBook?: { title: string; author: string; publisher: string; blurb: string };
   /** 카운터 앞 손님 응대 중(책 내려놓음) */
   attending?: boolean;
+  /** 순회 때 밀고 다니는 책 수레 */
+  cart?: THREE.Object3D;
+  cartHeld?: boolean;
+  /** 서가 앞에 멈춰 책을 꽂는 중이면 끝나는 시각 */
+  tidyUntil?: number;
 }
 
 export function placeAtSeat(actor: Actor, seat: Seat): void {
@@ -144,6 +155,8 @@ function resumeReading(k: NpcReader): void {
   k.patrolPath = [];
   k.faceUntil = undefined;
   k.attending = false;
+  k.tidyUntil = undefined;
+  if (k.cart) parkCart(k);
   k.actor.setState('read', seat.id);
   const b = k.keeperBook;
   if (b) {
@@ -420,7 +433,12 @@ export function updateKeeperPatrol(
   if (phase === 'stand') {
     if (lerpPhase(k, dt, STAND_DUR)) {
       k.patrolPhase = 'patrol';
-      appendLoopSegment(k, grid);
+      // 먼저 수레를 가지러 간다
+      if (k.cart) {
+        const from = { x: k.actor.root.position.x, z: k.actor.root.position.z };
+        k.patrolPath = buildPath(grid, from, { x: CART_PARK.x - CART_AHEAD, z: CART_PARK.z - 0.12 });
+        k.cartHeld = false;
+      } else appendLoopSegment(k, grid);
       k.actor.setState('walk', null);
     }
     return;
@@ -428,17 +446,50 @@ export function updateKeeperPatrol(
 
   if (phase === 'patrol') {
     if (t >= (k.patrolUntil ?? 0)) {
-      const ap = seatApproach(k.homeSeat);
       const from = { x: k.actor.root.position.x, z: k.actor.root.position.z };
-      k.patrolPath = buildPath(grid, from, ap);
+      const to = k.cartHeld
+        ? { x: CART_PARK.x - CART_AHEAD, z: CART_PARK.z - 0.12 }
+        : seatApproach(k.homeSeat);
+      k.tidyUntil = undefined;
+      k.patrolPath = buildPath(grid, from, to);
       k.patrolPhase = 'return';
       return;
     }
-    if (followPath(k, dt)) appendLoopSegment(k, grid);
+    // 서가 앞에 멈춰 책을 꽂는 동안은 걷지 않는다
+    if (k.tidyUntil !== undefined) {
+      const want = wallFacing(k.actor.root.position.x, k.actor.root.position.z);
+      k.actor.root.rotation.y = angleLerp(k.actor.root.rotation.y, want, Math.min(1, 6 * dt));
+      k.actor.updateSpeed(dt);
+      if (t >= k.tidyUntil) {
+        k.tidyUntil = undefined;
+        setPushing(k, true);
+        appendLoopSegment(k, grid);
+      }
+      return;
+    }
+    if (followPath(k, dt)) {
+      // 두 지점에 한 번꼴로 멈춰 책을 꽂는다
+      if ((k.patrolLoopI ?? 0) % 2 === 1 && t + TIDY_SEC + 4 < (k.patrolUntil ?? 0)) {
+        k.tidyUntil = t + TIDY_SEC;
+        setPushing(k, false);
+        k.actor.setState('stand', null);
+        k.actor.avatar.anim.shelve();
+      } else appendLoopSegment(k, grid);
+    }
+    carryCart(k);
     return;
   }
 
   if (phase === 'return') {
+    // 수레를 제자리에 세운 뒤 자리로 돌아간다
+    if (k.cartHeld) {
+      if (followPath(k, dt)) {
+        parkCart(k);
+        const from = { x: k.actor.root.position.x, z: k.actor.root.position.z };
+        k.patrolPath = buildPath(grid, from, seatApproach(k.homeSeat));
+      } else carryCart(k);
+      return;
+    }
     if (followPath(k, dt)) startSit(k);
     return;
   }
@@ -449,6 +500,57 @@ export function updateKeeperPatrol(
       k.nextPatrolAt = t + intervalSec;
     }
   }
+}
+
+/** 가장 가까운 벽(서가) 쪽을 보는 각도 */
+function wallFacing(x: number, z: number): number {
+  const c: [number, number][] = [[7 - x, Math.PI / 2], [x + 7, -Math.PI / 2], [5 - z, 0], [z + 5, Math.PI]];
+  c.sort((p, q) => p[0] - q[0]);
+  return c[0]![1];
+}
+
+function setPushing(k: NpcReader, on: boolean): void {
+  k.actor.avatar.anim.pushing = on && !!k.cartHeld;
+}
+
+/** 수레를 책방지기 앞에 붙여 민다. 아직 안 잡았으면 수레 자리에 닿았을 때 잡는다 */
+function carryCart(k: NpcReader): void {
+  if (!k.cart) return;
+  const r = k.actor.root;
+  if (!k.cartHeld) {
+    if (Math.hypot(r.position.x - (CART_PARK.x - CART_AHEAD), r.position.z - (CART_PARK.z - 0.12)) > 0.12) return;
+    k.cartHeld = true;
+    setPushing(k, true);
+  }
+  if (k.tidyUntil !== undefined) return;
+  const ry = r.rotation.y;
+  k.cart.position.set(r.position.x + Math.sin(ry) * CART_AHEAD, 0, r.position.z + Math.cos(ry) * CART_AHEAD);
+  k.cart.rotation.y = ry;
+}
+
+function parkCart(k: NpcReader): void {
+  k.cartHeld = false;
+  k.actor.avatar.anim.pushing = false;
+  k.cart?.position.set(CART_PARK.x, 0, CART_PARK.z);
+  if (k.cart) k.cart.rotation.y = CART_PARK.ry;
+}
+
+/** 책방지기 수레를 등록하고 제자리에 세운다 */
+export function attachKeeperCart(npcs: NpcReader[], cart: THREE.Object3D): void {
+  const k = findKeeper(npcs);
+  if (!k) return;
+  k.cart = cart;
+  parkCart(k);
+}
+
+/** 손님이 들어왔을 때: 자리에 있으면 고개 숙여, 서가를 도는 중이면 멈추지 않고 손을 들어 인사한다 */
+export function keeperGreetNewcomer(npcs: NpcReader[]): void {
+  const k = findKeeper(npcs);
+  if (!k?.actor.root.visible) return;
+  if (keeperAtDesk(npcs)) {
+    if (!k.attending) k.actor.avatar.anim.bow();
+  } else if (!k.cartHeld || k.tidyUntil !== undefined) k.actor.avatar.anim.wave();
+  else k.actor.avatar.anim.bow();
 }
 
 /** 현재 공간의 NPC만 보이게. enabled=false면 전부 숨김. */

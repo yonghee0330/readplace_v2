@@ -114,6 +114,12 @@ export class AvatarAnimator {
   private readW = 0;
   private phase = 0;
   private bowT = -1;
+  private waveT = -1;
+  private shelveT = -1;
+  /** 수레를 미는 중(두 팔을 앞으로) */
+  pushing = false;
+  private pushW = 0;
+  private showT = -1;
   private sipT = -1;
   private sipKind: DrinkKind = 'water';
   private waterT = -1;
@@ -136,6 +142,21 @@ export class AvatarAnimator {
   /** 눈인사: 0.8초 고개 숙임 */
   bow(): void {
     this.bowT = 0;
+  }
+
+  /** 손 인사: 왼손을 들어 조용히 흔든다(1.7초) */
+  wave(): void {
+    this.waveT = 0;
+  }
+
+  /** 책 꽂기: 오른팔을 서가 쪽으로 두 번 뻗는다(3.2초) */
+  shelve(): void {
+    this.shelveT = 0;
+  }
+
+  /** 책 들어 보이기: 책을 가슴 위로 들어 표지를 보여 준다(2.6초) */
+  showBook(): void {
+    this.showT = 0;
   }
 
   get bowing(): boolean {
@@ -276,6 +297,54 @@ export class AvatarAnimator {
       if (this.bowT > 0.8) this.bowT = -1;
     }
 
+    // 손 인사: 왼팔을 들어 좌우로 흔든다
+    if (this.waveT >= 0) {
+      this.waveT += dt;
+      const env = Math.pow(Math.sin(Math.min(1, this.waveT / 1.7) * Math.PI), 0.55);
+      a.armL.rotation.x += (-2.75 - a.armL.rotation.x) * env;
+      a.armL.rotation.z += (0.32 + Math.sin(this.waveT * 10.5) * 0.3 - a.armL.rotation.z) * env;
+      headZ -= 0.07 * env;
+      if (this.waveT > 1.7) this.waveT = -1;
+    }
+
+    // 수레 밀기: 두 팔을 앞으로 내밀어 손잡이를 잡는다
+    this.pushW += ((this.pushing ? 1 : 0) - this.pushW) * Math.min(1, dt * 6);
+    if (this.pushW > 0.01) {
+      for (const [arm, s] of [[a.armL, -1], [a.armR, 1]] as const) {
+        arm.rotation.x += (-1.05 - arm.rotation.x) * this.pushW;
+        arm.rotation.z += (s * 0.12 - arm.rotation.z) * this.pushW;
+      }
+    }
+
+    // 책 꽂기: 오른팔을 위·앞으로 뻗었다 내리기를 두 번
+    if (this.shelveT >= 0) {
+      this.shelveT += dt;
+      const u = this.shelveT / 3.2;
+      const k = Math.pow(Math.max(0, Math.sin(u * Math.PI * 2 - 0.2)) , 0.7) * (u < 0.5 ? 1 : 0)
+        + Math.pow(Math.max(0, Math.sin((u - 0.5) * Math.PI * 2 - 0.2)), 0.7) * (u >= 0.5 ? 1 : 0);
+      a.armR.rotation.x += (-2.05 - a.armR.rotation.x) * k;
+      a.armR.rotation.z += (0.1 - a.armR.rotation.z) * k;
+      headX += (-0.16 - headX) * Math.min(1, k * 1.4);
+      if (this.shelveT > 3.2) this.shelveT = -1;
+    }
+
+    // 책 들어 보이기: 두 손으로 책을 들어 올리고 고개를 든다
+    let showK = 0;
+    if (this.showT >= 0) {
+      this.showT += dt;
+      const u = this.showT / 2.6;
+      showK = u < 0.2 ? easeInOut(u / 0.2) : u < 0.8 ? 1 : easeInOut(Math.max(0, 1 - (u - 0.8) / 0.2));
+      const armX = -1.5, armZ = 0.3;
+      a.armL.rotation.x += (armX - a.armL.rotation.x) * showK;
+      a.armL.rotation.z += (-armZ - a.armL.rotation.z) * showK;
+      if (this.sipT < 0) {
+        a.armR.rotation.x += (armX - a.armR.rotation.x) * showK;
+        a.armR.rotation.z += (armZ - a.armR.rotation.z) * showK;
+      }
+      headX += (-0.08 - headX) * showK;
+      if (this.showT > 2.6) this.showT = -1;
+    }
+
     // 잔: 크게·앞에 두고 기울이는 시늉만. 몸도 살짝만 따라감.
     if (this.sipT >= 0) {
       a.cup.visible = true;
@@ -365,7 +434,10 @@ export class AvatarAnimator {
       if (this.blinkT >= 0.13) this.blinkT = -1;
     }
 
-    a.book.visible = this.readW > 0.45 && this.sipT < 0;
-    a.book.scale.setScalar(Math.min(1, this.readW * 1.3));
+    a.book.visible = (this.readW > 0.45 || showK > 0.05) && this.sipT < 0;
+    a.book.scale.setScalar(Math.min(1, Math.max(this.readW * 1.3, showK * 1.15)));
+    // 들어 보일 때는 책을 세워 표지가 앞을 보게 한다
+    a.book.position.set(0, 0.2 + 0.14 * showK, 0.2 + 0.05 * showK);
+    a.book.rotation.x = -0.55 - 0.9 * showK;
   }
 }

@@ -7,7 +7,7 @@ import { Crowd, type Actor } from './avatar/crowd';
 import { OVERLAY_LAYER } from './avatar/nameplate';
 import { Cat } from './avatar/cat';
 import {
-  COUNTER_FRONT_SEAT, findKeeper, keeperBowHome, placeAtSeat, spawnNpcs,
+  COUNTER_FRONT_SEAT, attachKeeperCart, findKeeper, keeperBowHome, keeperGreetNewcomer, placeAtSeat, spawnNpcs,
   syncNpcVisibility, updateKeeperAttend, updateKeeperFacing, updateKeeperPatrol,
 } from './avatar/npc';
 import { CAM_PRESETS, FollowCamera, applyPreset, createCamera } from './controls/camera';
@@ -38,7 +38,11 @@ import { CinemaWatch } from './ui/cinemaWatch';
 import { DrinkSheet } from './ui/drinkSheet';
 import { KeeperGuide } from './ui/keeperGuide';
 import { PostitWall } from './ui/postitWall';
-import { drinkCooldownMs, drinkToast, isDrinkKind, type DrinkKind } from './net/drink';
+import { brewToast, drinkCooldownMs, drinkSips, drinkWord, isDrinkKind, type DrinkKind } from './net/drink';
+import { GreetSheet, type GreetKind } from './ui/greetSheet';
+import { ReadingBoard } from './ui/readingBoard';
+import { TableCup, coffeeSpot } from './scene/props/coffee';
+import { buildKeeperCart } from './scene/props/keeperCart';
 import { PostitStore } from './net/postit';
 import {
   COUNTER, EVENT_BOARD, PORTALS, SCREEN, SEATS, SPAWN, SPAWNS, applyLayout, colliders, currentSpaceId, isPresent, spaceCapacity, spaceLabel,
@@ -122,6 +126,9 @@ export async function startApp(
     me.accent = MANAGER_COLOR;
   }
   const npcs = spawnNpcs(crowd, rng);
+  const keeperCart = buildKeeperCart();
+  scene.add(keeperCart);
+  attachKeeperCart(npcs, keeperCart);
   let cat: Cat | null = null;
   /** 디버그: 고양이 가까이 보는 카메라 오프셋 */
   let catCam: [number, number, number] | null = null;
@@ -254,7 +261,8 @@ export async function startApp(
   const bookCard = new BookCard(ui);
   const bookSheet = new BookSheet();
   const bookPeek = new BookPeekSheet();
-  const curationSheet = new CurationSheet();
+  const readingBoard = new ReadingBoard(ui);
+  const curationSheet = new CurationSheet(() => sessionNick, () => authorId, isManager, (m) => toasts.show(m));
   let currentBook: ReadingBook | null = loadBook();
   // 카카오 표지: 명시 api → Supabase Edge → 로컬 ws 서버 → Vite 프록시
   const presenceMode = resolvePresence(params.presence, location.search, hasSupabaseConfig());
@@ -337,8 +345,8 @@ export async function startApp(
       ));
     },
     sit: () => sitDown(),
-    nod: () => nod(),
-    drink: () => openDrink(),
+    nod: () => openGreet(),
+    drink: () => sipDrink(),
     book: () => toggleBook(),
     focus: () => setFocus(!focus.active),
   });
@@ -457,6 +465,7 @@ export async function startApp(
       t: Date.now(),
     };
   }
+  let readKey = '';
   function pushState(force = false): void {
     const now = performance.now();
     if (!force && now - lastSentAt < 100) return;
@@ -472,6 +481,11 @@ export async function startApp(
     }
     presence.sendState(myState());
     hud.setReading(movement.reading);
+    const key = movement.reading ? `r:${currentBook?.title ?? ''}` : '';
+    if (key !== readKey) {
+      readKey = key;
+      refreshReaders();
+    }
   }
 
   // ---------- 함께 있기 ----------
@@ -512,6 +526,11 @@ export async function startApp(
     refreshNpcs();
     const count = peers.size + 1;
     hud.setCount(count);
+    refreshReaders();
+  }
+
+  /** 읽는 사람 목록(읽기 모드 화면·독서 현황판)을 다시 만든다 */
+  function refreshReaders(): void {
     const readers: FocusReader[] = [];
     if (movement.reading) {
       readers.push({
@@ -527,20 +546,30 @@ export async function startApp(
     }
     focus.setTogether(readers.length);
     focus.setReaders(readers);
+    readingBoard.set(readers);
   }
 
   function onAction(a: ActionEvent): void {
-    if (a.type === 'join') toasts.show(`${a.nickname}님이 들어왔어요`);
-    else if (a.type === 'leave') toasts.show(`${a.nickname}님이 나갔어요`);
-    else if (a.type === 'nod') {
-      toasts.show(`${a.nickname}님이 눈인사했어요`);
-      crowd.get(a.from)?.avatar.anim.bow();
-      sfx.play('nod');
+    // 읽기 모드에서는 인사 알림·소리를 받지 않는다(몸짓만 조용히 재생)
+    const quiet = focus.active;
+    if (a.type === 'join') {
+      toasts.show(`${a.nickname}님이 들어왔어요`);
+      if (!quiet) sfx.play('bell');
+      // 책방지기가 들어온 사람에게 가볍게 인사한다
+      window.setTimeout(() => keeperGreetNewcomer(npcs), 700);
+    } else if (a.type === 'leave') toasts.show(`${a.nickname}님이 나갔어요`);
+    else if (a.type === 'nod' || a.type === 'wave' || a.type === 'show') {
+      const anim = crowd.get(a.from)?.avatar.anim;
+      if (a.type === 'nod') anim?.bow();
+      else if (a.type === 'wave') anim?.wave();
+      else anim?.showBook();
+      if (!quiet) {
+        toasts.show(`${a.nickname}님이 ${a.type === 'nod' ? '눈인사했어요' : a.type === 'wave' ? '손 인사를 했어요' : '책을 들어 보였어요'}`);
+        sfx.play('nod');
+      }
     } else if (a.type === 'drink' && isDrinkKind(a.drink)) {
-      const what = a.drink === 'water' ? '물' : a.drink === 'coffee' ? '커피' : '차';
-      toasts.show(`${a.nickname}님이 ${what}을 마셨어요`);
+      // 남이 마시는 모습은 알림 없이 몸짓만
       crowd.get(a.from)?.avatar.anim.sip(a.drink);
-      sfx.play('tap');
     }
   }
 
@@ -566,7 +595,16 @@ export async function startApp(
   let lastNod = -Infinity;
   let lastDrink = -Infinity;
   let lastDrinkCd = 2500;
-  const drinkSheet = new DrinkSheet((kind) => sipDrink(kind));
+  const drinkSheet = new DrinkSheet((kind) => orderDrink(kind));
+  const greetSheet = new GreetSheet((kind) => greet(kind));
+  /** 카운터에서 받은 잔(남은 모금) */
+  let myCup: { kind: DrinkKind; left: number } | null = null;
+  let brewing = false;
+  let coffeeAt = false;
+  const tableCup = new TableCup();
+  scene.add(tableCup.group);
+  let cupSeatId: string | null | undefined;
+  let cupSpot: { x: number; y: number; z: number; ry: number } | null = null;
 
   function sitDown(): void {
     if (focus.active) return;
@@ -580,36 +618,135 @@ export async function startApp(
   }
 
   function nod(): void {
+    greet('nod');
+  }
+
+  function openGreet(): void {
+    if (!connected || focus.active) return;
+    if (performance.now() - lastNod < NOD_COOLDOWN) return;
+    sfx.play('tap');
+    greetSheet.open();
+  }
+
+  /** 조용한 인사: 눈인사·손 인사·책 들어 보이기(글 없이 몸짓만) */
+  function greet(kind: GreetKind): void {
     if (!connected) return;
     const now = performance.now();
     if (now - lastNod < NOD_COOLDOWN) return;
     lastNod = now;
-    me.avatar.anim.bow();
-    sfx.play('nod');
-    presence.sendAction({ type: 'nod', from: myId, nickname: sessionNick, t: Date.now() });
-    toasts.show('눈인사를 건넸어요');
+    if (kind === 'nod') me.avatar.anim.bow();
+    else if (kind === 'wave') me.avatar.anim.wave();
+    else me.avatar.anim.showBook();
+    sfx.play(kind === 'show' ? 'page' : 'nod');
+    presence.sendAction({ type: kind, from: myId, nickname: sessionNick, t: Date.now() });
+    toasts.show(kind === 'nod' ? '눈인사를 건넸어요' : kind === 'wave' ? '손 인사를 건넸어요' : '책을 들어 보였어요');
     hud.cooldown('nod', NOD_COOLDOWN);
   }
 
-  function openDrink(): void {
+  /** 카운터 드립 자리를 눌렀을 때: 가까우면 바로, 멀면 카운터 앞으로 걸어간 뒤 메뉴를 연다 */
+  function goCounter(): void {
     if (!connected || focus.active) return;
-    if (performance.now() - lastDrink < lastDrinkCd) return;
+    const spot = coffeeSpot();
+    if (!spot) return;
+    const p = me.root.position;
+    if (Math.hypot(p.x - spot.x, p.z - spot.z) < 2.3 || movement.seat) {
+      openCounter();
+      return;
+    }
+    const dest = movement.grid.nearestFree({ x: spot.x + 0.1, z: spot.z - 0.95 });
+    const got = dest ? movement.walkTo(dest) : null;
+    if (got) {
+      coffeeAt = true;
+      ring.show(got.x, got.z);
+      pushState(true);
+    } else openCounter();
+  }
+
+  function openCounter(): void {
+    if (!connected || focus.active || brewing) return;
+    if (myCup) {
+      toasts.show(`${drinkWord(myCup.kind)}가 아직 ${myCup.left}모금 남았어요`);
+      return;
+    }
     sfx.play('tap');
     drinkSheet.open();
   }
 
-  function sipDrink(kind: DrinkKind): void {
-    if (!connected) return;
+  function orderDrink(kind: DrinkKind): void {
+    if (!connected || brewing || myCup) return;
+    brewing = true;
+    sfx.play('pour');
+    toasts.show(brewToast(kind));
+    setTimeout(() => {
+      brewing = false;
+      myCup = { kind, left: drinkSips(kind) };
+      tableCup.setKind(kind);
+      cupSeatId = undefined;
+      sfx.play('clink');
+      toasts.show(`빈티지 잔에 ${drinkWord(kind)}${kind === 'water' ? '을' : '를'} 담았어요. 아래 ‘한 모금’으로 천천히 마셔요`);
+      hud.setCup(drinkWord(kind), myCup.left);
+    }, 3200);
+  }
+
+  function sipDrink(): void {
+    if (!connected || !myCup) return;
     const now = performance.now();
     if (now - lastDrink < lastDrinkCd) return;
+    const kind = myCup.kind;
     const cd = drinkCooldownMs(kind);
     lastDrink = now;
     lastDrinkCd = cd;
     me.avatar.anim.sip(kind);
-    sfx.play('tap');
+    sfx.play('sip');
     presence.sendAction({ type: 'drink', drink: kind, from: myId, nickname: sessionNick, t: Date.now() });
-    toasts.show(drinkToast(kind));
+    myCup.left -= 1;
+    hud.setCup(drinkWord(kind), myCup.left);
     hud.cooldown('drink', cd);
+    const last = myCup.left <= 0;
+    setTimeout(() => {
+      sfx.play('clink');
+      if (!last) return;
+      myCup = null;
+      hud.setCup(null);
+      tableCup.hide();
+      toasts.show('잔을 비웠어요. 카운터에서 한 잔 더 받을 수 있어요');
+    }, cd - 300);
+  }
+
+  /** 앉은 자리 앞 탁자 위, 잔을 놓을 곳(탁자가 없으면 null) */
+  function findCupSpot(): { x: number; y: number; z: number; ry: number } | null {
+    const seat = movement.seat;
+    if (!seat) return null;
+    const cols = colliders();
+    for (const dist of [0.44, 0.58, 0.34]) {
+      for (const sgn of [1, -1]) {
+        const fx = Math.sin(seat.ry) * sgn, fz = Math.cos(seat.ry) * sgn;
+        // 오른손 쪽으로 조금 비켜 놓는다(책과 겹치지 않게)
+        const px = seat.x + fx * dist - fz * 0.17 * sgn;
+        const pz = seat.z + fz * dist + fx * 0.17 * sgn;
+        const c = cols.find((k) => !k.seatable && k.h > 0.3 && k.h < 1.25
+          && px > k.x0 + 0.05 && px < k.x1 - 0.05 && pz > k.z0 + 0.05 && pz < k.z1 - 0.05);
+        if (c) return { x: px, y: c.h, z: pz, ry: seat.ry + 0.9 };
+      }
+    }
+    return null;
+  }
+
+  function updateTableCup(dt: number): void {
+    if (!myCup) {
+      if (tableCup.group.visible) tableCup.hide();
+      return;
+    }
+    // 완전히 앉은 뒤의 자리로 판단한다(앉으러 미끄러지는 동안은 seat가 아직 없다)
+    const sid = movement.seat?.id ?? null;
+    if (sid !== cupSeatId) {
+      cupSeatId = sid;
+      cupSpot = findCupSpot();
+    }
+    // 마시는 동안은 손에 든 잔만 보인다
+    if (cupSpot && !me.avatar.anim.sipping) tableCup.place(cupSpot.x, cupSpot.y, cupSpot.z, cupSpot.ry);
+    else tableCup.hide();
+    tableCup.update(dt);
   }
 
   function applyBook(book: ReadingBook, focusMode: boolean): void {
@@ -651,6 +788,7 @@ export async function startApp(
     me.hideLabel = true;
     focus.enter();
     hud.setHidden(true);
+    readingBoard.setHidden(true);
     pushState(true);
     syncPeers();
   }
@@ -694,6 +832,7 @@ export async function startApp(
     follow.setFocus(null);
     me.hideLabel = false;
     hud.setHidden(false);
+    readingBoard.setHidden(false);
     bookCard.hide();
     pushState(true);
     syncPeers();
@@ -710,12 +849,14 @@ export async function startApp(
       cinemaWatch.enter();
       store.lighting.setCinemaPlaying(true);
       hud.setHidden(true);
+      readingBoard.setHidden(true);
       me.hideLabel = true;
       return;
     }
     cinemaWatch.exit();
     store.lighting.setCinemaPlaying(false);
     hud.setHidden(false);
+    readingBoard.setHidden(false);
     me.hideLabel = false;
     if (settings.sound) applySoundLayers();
   }
@@ -727,11 +868,13 @@ export async function startApp(
       if (cinemaWatch.active) setCinemaWatch(false);
       postitWall.enter();
       hud.setHidden(true);
+      readingBoard.setHidden(true);
       me.hideLabel = true;
       return;
     }
     postitWall.exit();
     hud.setHidden(false);
+    readingBoard.setHidden(false);
     me.hideLabel = false;
   }
 
@@ -846,6 +989,14 @@ export async function startApp(
       box.userData.portal = p;
       hitGroup.add(box);
     }
+    const cs = coffeeSpot();
+    if (cs && currentSpaceId() === 'hub') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.3), new THREE.MeshBasicMaterial({ visible: false }));
+      box.position.set(cs.x, cs.y + 0.18, cs.z);
+      box.rotation.y = COUNTER.ry;
+      box.userData.coffee = true;
+      hitGroup.add(box);
+    }
     if (isPresent(COUNTER)) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), new THREE.MeshBasicMaterial({ visible: false }));
       box.position.set(COUNTER.x + 0.1, COUNTER.h + 0.14, COUNTER.z - 0.1);
@@ -925,6 +1076,9 @@ export async function startApp(
   scene.add(ring.mesh);
   /** 화분까지 걸어간 뒤 물을 줄 자리 */
   let waterAt: { x: number; z: number; style: number; aimY: number } | null = null;
+  let stepT = 0;
+  /** 확인용(?keeper=test): 책방지기가 바로 서가를 돌기 시작한다 */
+  const keeperTest = new URLSearchParams(location.search).get('keeper') === 'test';
 
   function pourOn(plant: { x: number; z: number; style?: number; aimY?: number }, dist: number): void {
     me.avatar.anim.water(plant.style ?? 0, dist, plant.aimY ?? 0.22);
@@ -1041,14 +1195,14 @@ export async function startApp(
     const curationHits = currentSpaceId() === 'hub' ? store.spaces.hub.curation?.hits : undefined;
     if (curationHits) {
       // 매대의 책·안내판이 직접 보이면 가장 가까운 것을 연다(매대 자체 충돌 상자는 무시)
-      let best: { index: number; d: number } | null = null;
+      let best: { shelf: string; index: number; d: number } | null = null;
       for (const h of curationHits) {
         const ih = ray.intersectObject(h.mesh, false)[0];
-        if (ih && (!best || ih.distance < best.d)) best = { index: h.index, d: ih.distance };
+        if (ih && (!best || ih.distance < best.d)) best = { shelf: h.shelf, index: h.index, d: ih.distance };
       }
       if (best) {
         sfx.play('page');
-        curationSheet.open(best.index);
+        curationSheet.open(best.shelf, best.index);
         return;
       }
     }
@@ -1061,7 +1215,7 @@ export async function startApp(
     // 보드·스크린·문·의자처럼 상호작용 가능한 히트를 일반 가구 충돌보다 우선
     const pick = hits.find((h) => {
       const u = h.object.userData;
-      return !!(u.eventBoard || u.screen || u.plant || (u.portal && portalUsable(u.portal as PortalDef)) || (u.seats && (u.seats as string[]).length));
+      return !!(u.eventBoard || u.screen || u.plant || u.coffee || (u.portal && portalUsable(u.portal as PortalDef)) || (u.seats && (u.seats as string[]).length));
     }) ?? hits[0];
     if (pick.object.userData.screen) {
       setCinemaWatch(true);
@@ -1071,6 +1225,11 @@ export async function startApp(
       setPostitWall(true);
       return;
     }
+    if (pick.object.userData.coffee) {
+      goCounter();
+      return;
+    }
+    coffeeAt = false;
     const portal = pick.object.userData.portal as PortalDef | undefined;
     if (portal) {
       if (portalUsable(portal)) askEnterPortal(portal);
@@ -1159,7 +1318,7 @@ export async function startApp(
       }
     }
     const plantHits = ray.intersectObjects(hitGroup.children, false);
-    if (plantHits.some((h) => h.object.userData.plant)) {
+    if (plantHits.some((h) => h.object.userData.plant || h.object.userData.coffee)) {
       canvas.style.cursor = 'pointer';
       return;
     }
@@ -1185,7 +1344,7 @@ export async function startApp(
     else if (e.key === '2') toggleBook();
     else if (e.key === '3') setFocus(!focus.active);
     else if (e.key === '4') sitDown();
-    else if (e.key === '5') openDrink();
+    else if (e.key === '5') sipDrink();
   });
 
   // ---------- 품질 ----------
@@ -1274,6 +1433,24 @@ export async function startApp(
       }
       waterAt = null;
     }
+    if (coffeeAt && !movement.moving) {
+      coffeeAt = false;
+      const cs = coffeeSpot();
+      if (cs) {
+        me.root.rotation.y = Math.atan2(cs.x - me.root.position.x, cs.z - me.root.position.z);
+        pushState(true);
+        openCounter();
+      }
+    }
+    // 마루 발소리(내 걸음만, 작게)
+    if (movement.moving && !movement.seat) {
+      stepT -= dt;
+      if (stepT <= 0) {
+        sfx.play('step');
+        stepT = 0.36;
+      }
+    } else stepT = 0.12;
+    updateTableCup(dt);
     // 클릭 경로로 걷는 동안은 경로를 한 번 보냈으므로 위치를 계속 보내지 않는다.
     // 앉기·일어나기는 시작·끝·자세가 바뀔 때만(movement가 알려 준다), 키보드 걷기만 계속 보낸다.
     if (movement.steering) pushState();
@@ -1283,10 +1460,11 @@ export async function startApp(
     }
     crowd.update(dt, t, camera);
     updateKeeperFacing(npcs, t, dt);
+    keeperCart.visible = currentSpaceId() === 'hub' && !!findKeeper(npcs)?.actor.root.visible;
     updateKeeperPatrol(
       npcs, t, dt, movement.grid, currentSpaceId(),
-      params.debug ? 90 : undefined,
-      params.debug ? 60 : undefined,
+      keeperTest ? 6 : undefined,
+      keeperTest ? 70 : undefined,
     );
     keeperGuide.update(dt);
     {
@@ -1409,6 +1587,11 @@ export async function startApp(
     peekBook: (title: string, author: string, publisher: string) => bookPeek.open({ nickname: '써든리 매니저', book: { title, author, publisher, coverUrl: null } as never }),
     sipNow: (kind: Parameters<typeof me.avatar.anim.sip>[0]) => me.avatar.anim.sip(kind),
     walkTo: (x: number, z: number) => movement.walkTo({ x, z }),
+    keeper: () => { const k = findKeeper(npcs); return k ? { phase: k.patrolPhase ?? 'read', x: k.actor.root.position.x, z: k.actor.root.position.z, held: !!k.cartHeld, tidy: k.tidyUntil !== undefined, cart: [round(keeperCart.position.x), round(keeperCart.position.z)] } : null; },
+    greet: (k: GreetKind) => greet(k),
+    counter: () => goCounter(),
+    order: (k: DrinkKind) => orderDrink(k),
+    cup: () => (myCup ? { ...myCup, onTable: tableCup.group.visible, spot: cupSpot } : null),
     space: () => currentSpaceId(),
     enterSpace: (id: SpaceId) => enterSpace(id),
     sit: (id: string) => {
@@ -1431,7 +1614,7 @@ export async function startApp(
     },
     postits: () => postitStore.list(),
     openPostitWall: () => setPostitWall(true),
-    openCuration: (i: number) => curationSheet.open(i),
+    openCuration: (i: number, shelf = 'award') => curationSheet.open(shelf, i),
     pokeSnowman: () => store.spaces.hub.snowman?.poke(),
   };
 
@@ -1442,6 +1625,8 @@ export async function startApp(
   console.info(`[bbooks] 품질 ${q.level}, 책 ${store.stats.books}권, NPC ${npcs.length}명, ${presenceMode} 모드`);
   // 입장 직후 서점지기 눈인사(한 번)
   window.setTimeout(() => maybeKeeperEntryGreet(), 900);
+  // 문을 열고 들어설 때 문 종(소리를 켠 경우에만 들린다)
+  window.setTimeout(() => sfx.play('bell'), 300);
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000;

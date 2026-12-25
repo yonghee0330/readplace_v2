@@ -41,7 +41,7 @@ export interface PlayerState {
 /** 경로 점 수 상한(길찾기가 시야선으로 줄여 주므로 보통 2~8개) */
 export const MAX_PATH_POINTS = 24;
 
-export type ActionType = 'nod' | 'join' | 'leave' | 'drink';
+export type ActionType = 'nod' | 'wave' | 'show' | 'join' | 'leave' | 'drink';
 export interface ActionEvent {
   type: ActionType;
   from: string;

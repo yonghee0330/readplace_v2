@@ -222,7 +222,7 @@ export function buildCounterStool(bucket: MergeBucket, rng: Rng): void {
   }
 }
 
-export function buildCounter(bucket: MergeBucket, rng: Rng, books: BookCollector): void {
+export function buildCounter(bucket: MergeBucket, rng: Rng, _books: BookCollector): void {
   if (!isPresent(COUNTER) || COUNTER.w < 0.1) return;
   const r = rng.fork('counter');
   const { x, z, ry, w, d, h } = COUNTER;
@@ -264,7 +264,7 @@ export function buildCounter(bucket: MergeBucket, rng: Rng, books: BookCollector
     slip.rotateX(-Math.PI / 2 + r.range(-0.2, 0.2));
     bucket.add('paper', slip, at(trs(-0.15 + r.range(-0.01, 0.01), top + 0.04 + i * 0.02, -0.08, 0, r.range(0, Math.PI))));
   }
-  stackBooks(at(trs(-0.55, top, 0.0, 0, 0.2)), r, books, 4);
+  // 왼쪽 끝은 핸드드립 자리(props/coffee.ts)
   // 카드 단말기 대신 작은 장부
   bucket.add('walnut', bevelBox(0.2, 0.02, 0.28, 0.004), at(trs(0.15, top + 0.01, 0.05, 0, -0.1)), 0x3f5f4a);
 }
