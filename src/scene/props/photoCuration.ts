@@ -85,29 +85,33 @@ export function buildPhotoCurations(): { group: THREE.Group; hits: CurationHit[]
     // 뒤판(폼보드)과 피오피
     const bw = w - 0.08;
     const bannerW = bw - 0.02;
-    const bannerH = bannerW / shelf.bannerAspect;
+    const hasBoard = !!shelf.bannerAspect;
+    const bannerH = hasBoard ? bannerW / shelf.bannerAspect! : 0;
     const boardH = BOOK_H + 0.09 + bannerH + 0.02;
     const backZ = -d / 2 + 0.035;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(bw, boardH, 0.012), board);
-    back.position.set(0, h + boardH / 2, backZ);
-    back.castShadow = true;
-    back.receiveShadow = true;
-    root.add(back);
-    // 옆 날개(폼보드 받침)
-    for (const sx of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.012, boardH * 0.7, 0.16), board);
-      wing.position.set(sx * (bw / 2 - 0.006), h + boardH * 0.35, backZ + 0.08);
-      wing.castShadow = true;
-      root.add(wing);
+    if (hasBoard) {
+      const back = new THREE.Mesh(new THREE.BoxGeometry(bw, boardH, 0.012), board);
+      back.position.set(0, h + boardH / 2, backZ);
+      back.castShadow = true;
+      back.receiveShadow = true;
+      root.add(back);
+      // 옆 날개(폼보드 받침)
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.012, boardH * 0.7, 0.16), board);
+        wing.position.set(sx * (bw / 2 - 0.006), h + boardH * 0.35, backZ + 0.08);
+        wing.castShadow = true;
+        root.add(wing);
+      }
+      const banner = new THREE.Mesh(
+        new THREE.PlaneGeometry(bannerW, bannerH),
+        new THREE.MeshStandardMaterial({ map: load(shelfBannerUrl(shelf.id)), roughness: 0.85 }),
+      );
+      banner.position.set(0, h + boardH - 0.01 - bannerH / 2, backZ + 0.0068);
+      banner.name = `curation-banner-${shelf.id}`;
+      root.add(banner);
+      hit(banner, 0);
+
     }
-    const banner = new THREE.Mesh(
-      new THREE.PlaneGeometry(bannerW, bannerH),
-      new THREE.MeshStandardMaterial({ map: load(shelfBannerUrl(shelf.id)), roughness: 0.85 }),
-    );
-    banner.position.set(0, h + boardH - 0.01 - bannerH / 2, backZ + 0.0068);
-    banner.name = `curation-banner-${shelf.id}`;
-    root.add(banner);
-    hit(banner, 0);
 
     const backBooks = shelf.books.slice(0, shelf.back);
     const frontBooks = shelf.books.slice(shelf.back);
@@ -142,7 +146,8 @@ export function buildPhotoCurations(): { group: THREE.Group; hits: CurationHit[]
         let cardZ: number;
         if (standing) {
           // 아크릴 받침에 기대 세움
-          const footZ = backZ + 0.11;
+          // 뒤판이 없는 매대(신간)는 주제 팻말 앞쪽에 세운다
+          const footZ = hasBoard ? backZ + 0.11 : 0.2;
           book.position.set(xs[i], h + 0.012 + (bh / 2) * Math.cos(BACK_LEAN), footZ - (bh / 2) * Math.sin(BACK_LEAN));
           book.rotation.set(-BACK_LEAN, yaw, 0);
           const stand = new THREE.Mesh(new THREE.BoxGeometry(bwid * 0.55, 0.012, 0.07), acrylic);

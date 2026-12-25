@@ -22,6 +22,7 @@ const VIEWS: Record<string, Cam> = {
   islands: [0.2, 2.3, 4.2, 0.2, 0.7, 0.4],
   xmas: [2.25, 1.65, 3.3, 1.9, 0.95, 1.9],
   yearend: [-1.35, 1.65, 0.85, -1.6, 0.95, -0.6],
+  newbooks: [-4.55, 1.6, 4.0, -4.75, 0.95, 2.6],
 };
 
 const browser = await chromium.launch();

@@ -14,8 +14,10 @@ export interface SeasonShelf extends Omit<CurationShelf, 'books'> {
   kicker: string;
   /** 뒷줄 권수 */
   back: number;
-  /** 피오피 가로/세로 */
-  bannerAspect: number;
+  /** 피오피 가로/세로. 없으면 피오피·뒤판 없이 책만 세워 둔다(신간 매대) */
+  bannerAspect?: number;
+  /** 소개 글이 아직 없는 책에 보여 줄 안내(없으면 기본 문구) */
+  emptyIntro?: string;
   books: SeasonBook[];
 }
 
@@ -138,9 +140,28 @@ export const YEAREND_SHELF: SeasonShelf = {
   ],
 };
 
+// 신간 매대(매장 진열 사진 2026-12-25 기준). 표지는 사진에서 잘라 public/curation/newbooks/ 에 두었다.
+// 새 책이 들어오면 맨 뒤에 no를 이어 붙인다(no는 독자 한 마디의 열쇠라 바꾸지 않는다). 추천 글은 intro에 적는다.
+export const NEW_SHELF: SeasonShelf = {
+  id: 'newbooks',
+  kicker: 'b.books NEW ARRIVALS',
+  title: '새로 들어온 책',
+  intro: '비북스 서가에 새로 꽂힌 책이에요. 들어오는 대로 더해 갑니다.',
+  note: '',
+  back: 99,
+  emptyIntro: '책방지기의 추천 글은 곧 올라와요. 먼저 책방에서 만나 보세요.',
+  books: [
+    { no: 1, title: '호루몽', author: '', shelf: '살아남은 여자 신숙옥의 투쟁기', aspect: 420 / 591, intro: '', tags: [] },
+    { no: 2, title: '오사카 환상선 1', author: '허나현', shelf: '만화', aspect: 420 / 639, intro: '', tags: ['오늘의우리만화상', '부천만화대상신인상'] },
+    { no: 3, title: '빵충 사육 준수 사항', author: '김혜영', shelf: '장편소설', aspect: 420 / 592, intro: '', tags: [] },
+    { no: 4, title: '당신과 내가 대화할 수 있을까', author: '정희진', shelf: '소통 불가능성의 인문학 · 창비', aspect: 420 / 646, intro: '', tags: [] },
+  ],
+};
+
 export const SEASON_SHELVES: Record<string, SeasonShelf> = {
   christmas: CHRISTMAS_SHELF,
   yearend: YEAREND_SHELF,
+  newbooks: NEW_SHELF,
 };
 
 export type AnyShelf = CurationShelf | SeasonShelf;

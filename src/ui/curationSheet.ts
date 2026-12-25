@@ -129,7 +129,7 @@ export class CurationSheet {
     this.shelfEl.textContent = /^[A-Z]-\d/.test(b.shelf) ? `0.1평서점 ${b.shelf}` : b.shelf;
     this.memoEl.hidden = !b.pick;
     this.pickEl.textContent = b.pick ?? '';
-    this.introEl.textContent = b.intro || '매대에 소개 카드가 없는 책이에요. 책방에서 직접 만나 보세요.';
+    this.introEl.textContent = b.intro || ('emptyIntro' in shelf && shelf.emptyIntro) || '매대에 소개 카드가 없는 책이에요. 책방에서 직접 만나 보세요.';
     this.introEl.classList.toggle('is-empty', !b.intro);
     this.extraEl.hidden = !b.extra;
     this.extraEl.textContent = b.extra ?? '';

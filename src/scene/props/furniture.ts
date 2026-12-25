@@ -51,6 +51,7 @@ export function buildIslands(bucket: MergeBucket, rng: Rng, books: BookCollector
       woodPart(bucket, r, 'honey', bevelBox(w + 0.04, 0.035, d + 0.04, 0.01, 2), 'x', at(trs(0, h - 0.02, 0)));
       woodPart(bucket, r, 'honey', bevelBox(w - 0.05, 0.025, d - 0.12, 0.006), 'x', at(trs(0, h * 0.55, 0.02)));
     }
+    if (isl.shelf) return; // 진열 사진대로 올리는 매대는 photoCuration이 책을 놓는다
     const top = h;
     stackBooks(at(trs(-w * 0.25, top, 0.1, 0, 0.1)), r, books, kind === 'flat' ? 5 : 3);
     stackBooks(at(trs(w * 0.2, top, -0.1, 0, -0.1)), r, books, kind === 'flat' ? 4 : 2);

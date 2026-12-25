@@ -258,7 +258,7 @@ function makeHub(): SpaceLayout {
       { x: 1.9, z: 1.9, ry: -0.2, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', shelf: 'christmas' },
       { x: 0.9, z: -1.4, ry: 0.08, w: 1.6, d: 0.8, h: 0.8, kind: 'flat', label: '새해', sub: '새 달력 옆에 둘 책' },
       { x: -1.6, z: -0.6, ry: -0.15, w: 1.5, d: 0.76, h: 0.78, kind: 'flat', style: 'steel', shelf: 'yearend' },
-      { x: -4.75, z: 2.6, ry: 0.1, w: 1.5, d: 0.8, h: 0.8, kind: 'flat', label: '새로 들어온 책', sub: '이번 주 서가에 꽂힌 책' },
+      { x: -4.75, z: 2.6, ry: 0.1, w: 1.5, d: 0.8, h: 0.8, kind: 'flat', label: '새로 들어온 책', sub: '이번 주 서가에 꽂힌 책', shelf: 'newbooks' },
     ],
     racks: [
       { x: 2.6, z: -2.7, ry: 0.35 },

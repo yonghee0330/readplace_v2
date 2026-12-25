@@ -27,32 +27,47 @@ async function open(page: Page, query: string): Promise<void> {
   await page.waitForFunction(() => (window as unknown as Debug).__BBOOKS_READY === true, null, { timeout: 180_000 });
 }
 
-/** 표지 조회 네트워크 없이 바로 확정되도록 샘플 책을 미리 넣는다. */
+/** 책 검색(카카오 프록시·Edge)을 고정 응답으로 바꾼다. 시험이 외부 검색 서버와 API 키에 기대지 않게 한다. */
+async function stubBookSearch(ctx: BrowserContext): Promise<void> {
+  await ctx.route(/\/api\/(kakao|book)(\/search)?\?|\/functions\/v1\/kakao-search/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({
+        ok: true,
+        items: [{ title: '데미안', author: '헤르만 헤세', publisher: '민음사', coverUrl: '', blurb: null, datetime: null, link: null }],
+      }),
+    }),
+  );
+}
+
+/** 지난번 읽던 책을 미리 넣어 제목 칸이 채워진 채로 열리게 하고, 검색은 고정 응답으로 바꾼다. */
 async function seedReadingBook(ctx: BrowserContext): Promise<void> {
+  await stubBookSearch(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem(
       'bbooks.book',
-      JSON.stringify({
-        title: '데미안',
-        author: '헤르만 헤세',
-        publisher: '민음사',
-        coverUrl: 'https://covers.openlibrary.org/b/id/10521265-L.jpg',
-      }),
+      JSON.stringify({ title: '데미안', author: '헤르만 헤세', publisher: '민음사', coverUrl: null }),
     );
   });
 }
 
-/** 책 정보 시트가 열리면 저장된(또는 입력한) 책으로 확정한다. */
+/** 책 시트가 열리면 제목으로 검색 → 목록 첫 책을 고른 뒤 확정한다. */
 async function confirmBook(page: Page): Promise<void> {
   const sheet = page.locator('#book-sheet');
   await expect(sheet).toBeVisible();
   const title = page.locator('#book-title');
-  if (!(await title.inputValue()).trim()) {
-    await title.fill('데미안');
-    await page.locator('#book-author').fill('헤르만 헤세');
-    await page.locator('#book-publisher').fill('민음사');
-  }
-  await page.getByRole('button', { name: '이 책으로 읽기' }).click();
+  if (!(await title.inputValue()).trim()) await title.fill('데미안');
+  const confirm = page.getByRole('button', { name: '이 책으로 읽기' });
+  // 고르기 전에는 확정할 수 없다
+  await expect(confirm).toBeDisabled();
+  await sheet.locator('[data-act="search"]').click();
+  const first = sheet.locator('.book-result').first();
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await confirm.click();
   await expect(sheet).toBeHidden({ timeout: 45_000 });
   await expect(page.locator('.book-card')).toBeVisible();
   await expect(page.locator('.book-card-title')).toHaveText(/./);
@@ -218,7 +233,11 @@ test.describe('접근성·소리·PWA', () => {
     await expect(canvas).toHaveAttribute('aria-label', /서점/);
 
     // 시작 화면: Tab으로 "들어가기"에 가서 Enter
-    await page.keyboard.press('Tab');
+    // (오른쪽 위 모서리의 매니저 입장 버튼이 먼저 잡히므로 Tab 두 번 안에 닿으면 된다)
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.id === 'start-enter')) break;
+    }
     await expect(page.locator('#start-enter')).toBeFocused();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => (window as unknown as Debug).__BBOOKS_READY === true, null, { timeout: 180_000 });
@@ -265,15 +284,29 @@ test.describe('접근성·소리·PWA', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __BBOOKS: { sound(): { gain: number } } }).__BBOOKS.sound().gain)).toBeLessThan(0.01);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
-    // 바닥 클릭 → 그 자리로 걸어간다(시작 자리에서 보이는 빈 바닥, 드래그와 구분되는 짧은 클릭)
-    const target = { tx: 1.95, tz: -0.35 };
-    const spot = await page.evaluate(([x, z]) => (window as unknown as Debug).__BBOOKS.project(x, 0, z), [target.tx, target.tz]);
-    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [spot.x, spot.y])).toBe('scene');
-    await page.mouse.click(spot.x, spot.y);
-    await expect.poll(async () => {
-      const p = (await me(page)).position;
-      return Math.hypot(p[0] - target.tx, p[2] - target.tz);
-    }, { timeout: 60_000 }).toBeLessThan(0.3);
+    // 바닥 클릭 → 그 자리로 걸어간다(내 둘레 0.9m 안에서 화면에 보이는 빈 바닥을 찾아, 드래그와 구분되는 짧은 클릭)
+    // 배치가 바뀌어도 돌도록 좌표를 고정하지 않는다. 가구에 가려진 점이면 다음 후보로 넘어간다.
+    const start = (await me(page)).position;
+    let walked = false;
+    for (let k = 0; k < 8 && !walked; k++) {
+      const ang = (k * Math.PI) / 4;
+      const target = { tx: start[0] + Math.sin(ang) * 0.9, tz: start[2] + Math.cos(ang) * 0.9 };
+      const spot = await page.evaluate(([x, z]) => (window as unknown as Debug).__BBOOKS.project(x, 0, z), [target.tx, target.tz]);
+      const onFloor = await page.evaluate(
+        ([x, y]) => x > 40 && y > 90 && x < innerWidth - 40 && y < innerHeight - 130 && document.elementFromPoint(x, y)?.id === 'scene',
+        [spot.x, spot.y],
+      );
+      if (!onFloor) continue;
+      await page.mouse.click(spot.x, spot.y);
+      walked = await expect
+        .poll(async () => {
+          const p = (await me(page)).position;
+          return Math.hypot(p[0] - target.tx, p[2] - target.tz);
+        }, { timeout: 25_000 })
+        .toBeLessThan(0.3)
+        .then(() => true, () => false);
+    }
+    expect(walked, '바닥을 눌러 그 자리로 걸어갔다').toBe(true);
 
     // WASD로 걷기
     const before = await me(page);

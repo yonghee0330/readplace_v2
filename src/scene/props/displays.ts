@@ -203,7 +203,7 @@ export function buildDisplaySigns(): THREE.Group | null {
       g.textBaseline = 'middle';
       g.fillStyle = '#8a6a48';
       g.font = '700 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      g.fillText('이달의 큐레이션', W / 2, 58);
+      g.fillText(isl.shelf === 'newbooks' ? '신간 코너' : '이달의 큐레이션', W / 2, 58);
       g.fillStyle = '#2b2620';
       const label = isl.label ?? '';
       g.font = `900 ${label.length > 5 ? 76 : 96}px "Noto Serif KR", "Apple SD Gothic Neo", serif`;
