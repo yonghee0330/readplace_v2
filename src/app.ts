@@ -10,7 +10,7 @@ import {
   COUNTER_FRONT_SEAT, attachKeeperCart, findKeeper, keeperBowHome, keeperGreetNewcomer, placeAtSeat, spawnNpcs,
   syncNpcVisibility, updateKeeperAttend, updateKeeperFacing, updateKeeperPatrol,
 } from './avatar/npc';
-import { CAM_PRESETS, FollowCamera, applyPreset, createCamera } from './controls/camera';
+import { CAM_PRESETS, FP_EYE_SIT, FP_EYE_STAND, FollowCamera, applyPreset, createCamera } from './controls/camera';
 import { CanvasInput, isTyping } from './controls/input';
 import { Movement } from './controls/movement';
 import { Loop } from './core/loop';
@@ -175,8 +175,17 @@ export async function startApp(
   follow.reducedMotion = reducedMotion();
   const fitLook = () => (follow.lookHeight = camera.aspect < 0.8 ? 1.25 : 0.9);
   fitLook();
-  follow.follow(me.root.position, true);
   const fixedCam = params.cam && params.cam !== 'avatar' ? params.cam : null;
+  // 시점: 기본은 1인칭(손님 눈높이). 설정·V 키로 멀리서 보는 시점과 오간다. 캡처용 고정 시점은 늘 3인칭
+  follow.firstPerson = !params.cam && (params.view ? params.view === 'first' : settings.firstPerson);
+  follow.follow(me.root.position, true);
+  function setFirstPerson(on: boolean, announce = false): void {
+    if (params.cam) return;
+    settings.firstPerson = on;
+    saveSettings(settings);
+    follow.firstPerson = on;
+    if (announce) toasts.show(on ? '1인칭 시점 — 끌어서 둘러보세요' : '멀리서 보는 시점');
+  }
   if (fixedCam) applyPreset(camera, fixedCam);
 
   // ---------- UI ----------
@@ -392,6 +401,7 @@ export async function startApp(
     },
     npc: () => refreshNpcs(),
     keyboardMove: () => {},
+    firstPerson: (v) => setFirstPerson(v),
     music: (v) => {
       settings.music = v;
       if (settings.sound) bgm.setEnabled(v);
@@ -401,6 +411,20 @@ export async function startApp(
       bgm.setVolume(v);
     },
   }, autoLevel, { manager: isManager });
+
+  // 1인칭 조작 안내(처음 한 번)
+  if (follow.firstPerson && !settings.viewHintShown && !params.autoread) {
+    window.setTimeout(() => {
+      if (!follow.firstPerson) return;
+      settings.viewHintShown = true;
+      saveSettings(settings);
+      toasts.show('끌어서 둘러보고, 바닥을 눌러 걸어요', {
+        duration: 9000,
+        kind: 'guide',
+        action: { label: '멀리서 보기', onClick: () => { setFirstPerson(false, true); settingsSheet.sync(); } },
+      });
+    }, 9000);
+  }
 
   // 첫 진입 안내
   if (!settings.introDismissed && !params.cam && !params.autoread) {
@@ -1345,6 +1369,10 @@ export async function startApp(
     else if (e.key === '3') setFocus(!focus.active);
     else if (e.key === '4') sitDown();
     else if (e.key === '5') sipDrink();
+    else if (e.key === 'v' || e.key === 'V' || e.key === 'ㅍ') {
+      setFirstPerson(!follow.firstPerson, true);
+      settingsSheet.sync();
+    }
   });
 
   // ---------- 품질 ----------
@@ -1410,6 +1438,7 @@ export async function startApp(
   });
 
   // ---------- 루프 ----------
+  let wasSeated = false;
   const loop = new Loop(() => fx.render(), renderer, params.debug);
   loop.add((dt, t) => {
     store.exterior.update(dt);
@@ -1455,9 +1484,21 @@ export async function startApp(
     // 앉기·일어나기는 시작·끝·자세가 바뀔 때만(movement가 알려 준다), 키보드 걷기만 계속 보낸다.
     if (movement.steering) pushState();
     if (!fixedCam) {
+      // 1인칭: 앉으면 눈높이를 낮추고, 막 앉았을 때 자리 앞쪽(탁자)을 보게 시선을 돌린다
+      const seated = !!movement.seat;
+      follow.eyeHeight = seated ? FP_EYE_SIT : FP_EYE_STAND;
+      if (follow.firstPerson && seated !== wasSeated) {
+        if (seated) {
+          follow.yaw = me.root.rotation.y + Math.PI;
+          follow.lookPitch = 0.2;
+        } else follow.lookPitch = 0.1;
+      }
+      wasSeated = seated;
       follow.follow(me.root.position);
       follow.update(dt);
     }
+    // 1인칭에서는 내 아바타를 그리지 않는다(읽기 모드 구도·확인용 카메라일 때는 보인다)
+    if (!catCam) me.root.visible = !(follow.firstPerson && !fixedCam && !lookCam && !meCam && follow.focusAmount < 0.04);
     crowd.update(dt, t, camera);
     updateKeeperFacing(npcs, t, dt);
     keeperCart.visible = currentSpaceId() === 'hub' && !!findKeeper(npcs)?.actor.root.visible;
@@ -1599,6 +1640,14 @@ export async function startApp(
       return s ? movement.goSit(s) : false;
     },
     clickAt,
+    /** 시험용: 이 화면 점을 누르면 (가구·책이 아니라) 바닥이 잡히는지. 잡히면 그 바닥 좌표 */
+    floorAt: (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera);
+      const extra = (store.spaces.hub.curation?.hits ?? []).map((h) => h.mesh);
+      const hit = ray.intersectObjects([...extra, ...hitGroup.children, store.floor], false)[0];
+      return hit && hit.object === store.floor ? { x: hit.point.x, z: hit.point.z } : null;
+    },
     project: (x: number, y: number, z: number) => {
       const v = new THREE.Vector3(x, y, z).project(camera);
       return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };

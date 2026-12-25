@@ -1,6 +1,6 @@
 // e2e: 같은 방에 탭 2개 → 서로의 아바타·이름표·눈인사 알림·접속자 수 확인. Local(BroadcastChannel)과 ws 두 모드.
 // 읽기 모드(키 3 → 타이머 → 함께 읽는 중 N명 → Esc)도 탭 2개로 확인한다.
-// 모든 페이지의 콘솔 에러가 0개인지도 함께 확인한다.
+// 모든 페이지의 콘솔 에러가 0개인지도 함께 확인한다. 시점은 기본값(1인칭) 그대로 돈다.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 interface Debug {
@@ -225,6 +225,7 @@ test.describe('접근성·소리·PWA', () => {
     });
     const page = await ctx.newPage();
     watchErrors(page, errors);
+    const innerW = 1024, innerH = 700;
     await page.goto(`/?quality=low&npc=0&room=wonmi&instance=${100 + Math.floor(Math.random() * 800)}`);
 
     // 캔버스 설명
@@ -284,27 +285,33 @@ test.describe('접근성·소리·PWA', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __BBOOKS: { sound(): { gain: number } } }).__BBOOKS.sound().gain)).toBeLessThan(0.01);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
-    // 바닥 클릭 → 그 자리로 걸어간다(내 둘레 0.9m 안에서 화면에 보이는 빈 바닥을 찾아, 드래그와 구분되는 짧은 클릭)
-    // 배치가 바뀌어도 돌도록 좌표를 고정하지 않는다. 가구에 가려진 점이면 다음 후보로 넘어간다.
+    // 바닥 클릭 → 그 자리로 걸어간다(드래그와 구분되는 짧은 클릭).
+    // 배치·시점이 바뀌어도 돌도록 좌표를 고정하지 않고, 지금 화면에서 바닥이 잡히는 점(1~5m 앞)을 찾아 누른다.
     const start = (await me(page)).position;
     let walked = false;
-    for (let k = 0; k < 8 && !walked; k++) {
-      const ang = (k * Math.PI) / 4;
-      const target = { tx: start[0] + Math.sin(ang) * 0.9, tz: start[2] + Math.cos(ang) * 0.9 };
-      const spot = await page.evaluate(([x, z]) => (window as unknown as Debug).__BBOOKS.project(x, 0, z), [target.tx, target.tz]);
-      const onFloor = await page.evaluate(
-        ([x, y]) => x > 40 && y > 90 && x < innerWidth - 40 && y < innerHeight - 130 && document.elementFromPoint(x, y)?.id === 'scene',
-        [spot.x, spot.y],
+    for (let k = 0; k < 45 && !walked; k++) {
+      // 가운데는 매대가 가리므로 화면 양옆까지 훑는다
+      const sx = innerW * (0.06 + (k % 9) * 0.11);
+      const sy = innerH * (0.56 + Math.floor(k / 9) * 0.06);
+      const target = await page.evaluate(
+        ([x, y]) => {
+          if (document.elementFromPoint(x, y)?.id !== 'scene') return null;
+          return (window as unknown as { __BBOOKS: { floorAt(x: number, y: number): { x: number; z: number } | null } }).__BBOOKS.floorAt(x, y);
+        },
+        [sx, sy],
       );
-      if (!onFloor) continue;
-      await page.mouse.click(spot.x, spot.y);
+      if (!target) continue;
+      const far = Math.hypot(target.x - start[0], target.z - start[2]);
+      if (far < 1 || far > 5) continue;
+      await page.mouse.click(sx, sy);
       walked = await expect
         .poll(async () => {
           const p = (await me(page)).position;
-          return Math.hypot(p[0] - target.tx, p[2] - target.tz);
-        }, { timeout: 25_000 })
-        .toBeLessThan(0.3)
+          return Math.hypot(p[0] - target.x, p[2] - target.z);
+        }, { timeout: 40_000 })
+        .toBeLessThan(0.45)
         .then(() => true, () => false);
+      if (!walked) await page.keyboard.press('Escape');
     }
     expect(walked, '바닥을 눌러 그 자리로 걸어갔다').toBe(true);
 

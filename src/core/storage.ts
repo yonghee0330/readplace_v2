@@ -35,6 +35,10 @@ export interface Settings {
   musicVolume: number;
   keyboardMove: boolean;
   introDismissed: boolean;
+  /** 1인칭(손님 눈높이) 시점. 기본 켜짐, 끄면 멀리서 내 아바타를 보는 시점 */
+  firstPerson: boolean;
+  /** 1인칭 조작 안내를 본 적이 있다 */
+  viewHintShown: boolean;
 }
 
 export const DEFAULT_MUSIC_VOLUME = 45;
@@ -83,7 +87,10 @@ export function loadSettings(): Settings {
     musicVolume: DEFAULT_MUSIC_VOLUME,
     keyboardMove: false,
     introDismissed: false,
+    firstPerson: true,
+    viewHintShown: false,
   });
+  if (s.firstPerson === undefined) s.firstPerson = true;
   if (s.music === undefined) s.music = true;
   if (!Number.isFinite(s.musicVolume)) s.musicVolume = DEFAULT_MUSIC_VOLUME;
   s.musicVolume = Math.max(0, Math.min(100, Math.round(s.musicVolume)));

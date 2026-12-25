@@ -18,6 +18,7 @@ export interface SettingsHandlers {
   reducedMotion(v: boolean): void;
   npc(v: boolean): void;
   keyboardMove(v: boolean): void;
+  firstPerson(v: boolean): void;
   music(v: boolean): void;
   musicVolume(v: number): void;
 }
@@ -77,6 +78,8 @@ export class SettingsSheet {
         </div>
         <p class="field-note">상단 소리 버튼을 켠 뒤에 재생돼요.</p>
       </fieldset>
+      <label class="field field-row toggle"><span>1인칭 시점 (손님 눈높이로 보기)</span><input type="checkbox" data-set="firstPerson" /></label>
+      <p class="field-note">끄면 멀리서 내 아바타를 보는 시점이에요. V 키로도 바꿀 수 있어요.</p>
       <label class="field field-row toggle"><span>모션 줄이기</span><input type="checkbox" data-set="reducedMotion" /></label>
       <label class="field field-row toggle"><span>NPC 독자 표시</span><input type="checkbox" data-set="npc" /></label>
       <label class="field field-row toggle"><span>키보드로 걷기 (WASD·방향키)</span><input type="checkbox" data-set="keyboardMove" /></label>
@@ -126,12 +129,13 @@ export class SettingsSheet {
     });
     b.querySelectorAll<HTMLInputElement>('[data-set]').forEach((input) =>
       input.addEventListener('change', () => {
-        const key = input.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music';
+        const key = input.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music' | 'firstPerson';
         this.settings[key] = input.checked as never;
         saveSettings(this.settings);
         if (key === 'music') this.h.music(input.checked);
         else if (key === 'reducedMotion') this.h.reducedMotion(input.checked);
         else if (key === 'npc') this.h.npc(input.checked);
+        else if (key === 'firstPerson') this.h.firstPerson(input.checked);
         else this.h.keyboardMove(input.checked);
       }),
     );
@@ -147,6 +151,11 @@ export class SettingsSheet {
   open(): void {
     this.render();
     this.sheet.open();
+  }
+
+  /** 바깥(단축키 등)에서 설정이 바뀌었을 때 화면을 맞춘다 */
+  sync(): void {
+    this.render();
   }
 
   private commitProfile(): void {
@@ -165,7 +174,7 @@ export class SettingsSheet {
     const blurb = b.querySelector('[data-nick-blurb]');
     if (blurb) blurb.textContent = this.manager ? '써든리 매니저(대표) 전용 아바타예요.' : characterBlurb(this.profile.nickname);
     b.querySelectorAll<HTMLInputElement>('[data-set]').forEach((i) => {
-      const key = i.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music';
+      const key = i.dataset.set as 'reducedMotion' | 'npc' | 'keyboardMove' | 'music' | 'firstPerson';
       i.checked = Boolean(this.settings[key]);
     });
     const vol = b.querySelector<HTMLInputElement>('[data-vol]');

@@ -23,6 +23,8 @@ export interface Params {
   api: string;
   /** 캡처·테스트용 날씨 고정. 없으면 부천 실시간 */
   weather: 'rain' | 'snow' | 'clear' | null;
+  /** 캡처·테스트용 시점 고정(`?view=first|third`). 없으면 설정을 따른다 */
+  view: 'first' | 'third' | null;
 }
 
 export const DEFAULT_SEED = 86;
@@ -70,6 +72,7 @@ export function readParams(search = location.search): Params {
     cap,
     api: (q.get('api') || '').replace(/\/$/, ''),
     weather,
+    view: q.get('view') === 'first' || q.get('view') === 'third' ? (q.get('view') as 'first' | 'third') : null,
   };
 }
 
